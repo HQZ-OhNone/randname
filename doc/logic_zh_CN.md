@@ -8,7 +8,7 @@ Foundation, either version 3 of the License, or (at your option) any later
 version. This program is distributed in the hope that it will be useful, but
 WITHOUT ANY WARRANTY; see the GNU General Public License for more details.
 
-本文记录 randname 3.12.0 的实际业务逻辑、隐藏机制和容易踩坑的边界。英文版见
+本文记录 randname 3.12.1 的实际业务逻辑、隐藏机制和容易踩坑的边界。英文版见
 `logic_en_US.md`，正體中文版见 `logic_zh_TW.md`。
 
 ## 1. 术语与模式
@@ -31,7 +31,7 @@ WITHOUT ANY WARRANTY; see the GNU General Public License for more details.
 | 路径 | 职责 |
 | --- | --- |
 | `main.py` | 启动、主窗口、菜单、状态栏、页面切换、记忆回填、查看器入口 |
-| `lib/version.py` | `APP_VERSION = "3.12.0"` |
+| `lib/version.py` | `APP_VERSION = "3.12.1"` |
 | `lib/Multi.py` | 多抽算法 |
 | `lib/Lift.py` | 减量抽算法 |
 | `lib/ScrollMulti.py` | 滚动多抽控制器 |
@@ -62,7 +62,7 @@ WITHOUT ANY WARRANTY; see the GNU General Public License for more details.
 3. 创建 `QApplication`。
 4. `_splash_settings()` 解析 `[splash]` 的 `enabled`/`mode`/`duration_ms` 并夹紧非法值。
 5. 立即加载、缩放并显示启动画面；按 `[splash]` 的 `size_mode`/`screen_ratio`/`aspect_ratio` 保持宽高比，显示后执行 `processEvents()`，其余扫描与加载都排在启动画面之后。
-6. `_draw_splash_version()` 在缩放后的图片右下角绘制 `v3.12.0`；字号始终按图片宽度的三分之一自动缩放，文字固定为纯白色，不提供字号或颜色配置。
+6. `_draw_splash_version()` 在缩放后的图片右下角绘制 `v3.12.1`；字号始终按图片宽度的三分之一自动缩放，文字固定为纯白色，不提供字号或颜色配置。
 7. 启动画面显示后才导入 `lib.SingleInstance` 并检查单实例；同一版本已在运行时唤醒既有窗口、关闭启动画面并退出。
 8. 加载图标，再以 `_startup_file_check()` 收集可恢复文件警告。`required` 当前恒为空，因此“启动检查失败”分支不可达。
 9. 导入 `lib` 模块。
@@ -487,7 +487,7 @@ time=2026-10-18 12:00:00 level=INFO action=Multi result=(...)
 
 ## 20. 版本
 
-当前版本：**3.12.0**。
+当前版本：**3.12.1**。
 
 3.8.x 主要变化：
 
@@ -695,3 +695,12 @@ time=2026-10-18 12:00:00 level=INFO action=Multi result=(...)
 - 输出框按内容扩张时，数量按钮和数字标签保持原有高度并在数量列中居中，不再被纵向拉成长条。
 - 纵向数量滑条仍随输出框高度伸展，属于预期行为。
 - 版本更新为 3.12.0。
+
+## 41. 3.12.1 Linux AppImage 打包
+
+- `script/build.sh` 在 Nuitka standalone 构建完成后，把 `build/main.dist` 或 `build/randname.dist` 组装成 `build/AppDir`，并生成 `AppRun`、`randname.desktop` 与图标。
+- 脚本自动下载 `appimagetool` 与 AppImage type2 runtime，输出 `build/randname-<版本>.linux.x86_64.AppImage`；可用 `APPIMAGETOOL`、`APPIMAGE_RUNTIME` 指定本机已有文件。
+- 设置 `SKIP_APPIMAGE=1` 可只保留 Nuitka standalone 目录，适合不需要 AppImage 的本地调试。
+- 打包时使用 `appimagetool --appimage-extract-and-run`，构建过程不要求系统安装 FUSE；最终 AppImage 在用户端仍建议有 FUSE，缺少时可加 `--appimage-extract-and-run`。
+- CI 同时上传 `tar.xz` 与 AppImage，GitHub Release 一并发布两种 Linux 包。
+- 版本更新为 3.12.1。

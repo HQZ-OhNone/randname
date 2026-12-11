@@ -12,6 +12,41 @@ WITHOUT ANY WARRANTY; see the GNU General Public License for more details.
 This file is appended per session: completed work, unresolved findings, and
 verification results.
 
+## 2026-12-12 / 3.12.1
+
+### 已完成 / Completed
+
+- 提交之前遗留的 7 个 `lib/ui_*.py` 行尾空行修改。
+- `script/build.sh` 增加 Linux AppImage 打包：组装 `build/AppDir`，生成 `AppRun`、桌面文件与图标，再输出 `build/randname-<版本>.linux.x86_64.AppImage`。
+- 支持 `SKIP_APPIMAGE=1` 跳过 AppImage，`APPIMAGETOOL` / `APPIMAGE_RUNTIME` 指定本机工具与 runtime。
+- GitHub Actions Linux 任务增加 AppImage 校验、上传与 Release 发布，同时保留 `tar.xz`。
+- README 增加 AppImage 下载、运行、FUSE 备用方式与本地构建说明。
+- 更新 `doc/logic_zh_CN.md`、`doc/logic_zh_TW.md`、`doc/logic_en_US.md` 与 `doc/project-manifest.json`。
+- 版本更新为 3.12.1。
+
+### 发现但未解决 / Found but unresolved
+
+- 本机访问 GitHub Releases 超时，完整构建测试用本机已下载的 `appimagetool` 与 runtime 完成；CI 下载流程仍需下次 `[upgrade]` 发布时验证。
+- AppImage 最终仍依赖用户端 FUSE；无 FUSE 时需 `--appimage-extract-and-run`。
+- AppImage 未做代码签名，部分发行版可能显示安全提示。
+
+### 验证 / Verification
+
+- `bash -n script/build.sh` 通过。
+- 使用占位 Nuitka 输出与本地 `appimagetool` / type2 runtime 完整执行 `script/build.sh`，成功生成并运行 AppImage。
+- `.venv/bin/python -m unittest discover -s script -p 'test_*.py'`：113 项通过。
+
+### English summary
+
+- Committed the seven leftover `lib/ui_*.py` trailing-newline changes.
+- Added Linux AppImage packaging to `script/build.sh`: assemble `build/AppDir`, generate `AppRun`, desktop file and icon, then write `build/randname-<version>.linux.x86_64.AppImage`.
+- `SKIP_APPIMAGE=1` skips AppImage; `APPIMAGETOOL` and `APPIMAGE_RUNTIME` point at local tools.
+- GitHub Actions now verifies, uploads, and releases the AppImage while keeping the `tar.xz`.
+- README documents AppImage download, execution, the FUSE fallback, and local building.
+- Updated all three `logic` documents and `doc/project-manifest.json`.
+- Version bumped to 3.12.1.
+- Verification: `bash -n script/build.sh`; a full packaging run with a placeholder Nuitka output and local AppImage tools produced a runnable AppImage; 113 unit tests pass.
+
 ## 2026-11-22 / 3.12.0
 
 ### 已完成 / Completed

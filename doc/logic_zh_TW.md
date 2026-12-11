@@ -8,7 +8,7 @@ Foundation, either version 3 of the License, or (at your option) any later
 version. This program is distributed in the hope that it will be useful, but
 WITHOUT ANY WARRANTY; see the GNU General Public License for more details.
 
-本文記錄 randname 3.12.0 的實際行為、隱藏機制與邊界。簡體中文見
+本文記錄 randname 3.12.1 的實際行為、隱藏機制與邊界。簡體中文見
 `logic_zh_CN.md`，英文見 `logic_en_US.md`。
 
 ## 1. 術語與模式
@@ -32,7 +32,7 @@ WITHOUT ANY WARRANTY; see the GNU General Public License for more details.
 | 路徑 | 職責 |
 | --- | --- |
 | `main.py` | 啟動、主視窗、選單、狀態列、頁面切換、記憶回填 |
-| `lib/version.py` | `APP_VERSION = "3.12.0"` |
+| `lib/version.py` | `APP_VERSION = "3.12.1"` |
 | `lib/Multi.py` | 多抽演算法 |
 | `lib/Lift.py` | 減量抽演算法 |
 | `lib/ScrollMulti.py` | 滾動多抽控制器 |
@@ -61,7 +61,7 @@ WITHOUT ANY WARRANTY; see the GNU General Public License for more details.
 4. `_splash_settings()` 解析 `[splash]` 的 `enabled`/`mode`/`duration_ms` 並夾緊非法值。
 5. 立即載入、縮放並顯示啟動畫面；依 `size_mode`/`screen_ratio`/`aspect_ratio`
    保持比例，顯示後執行 `processEvents()`，其餘掃描與載入都排在啟動框之後。
-6. `_draw_splash_version()` 在右下角繪製 `v3.12.0`；字號始終依圖片寬度的三分之一
+6. `_draw_splash_version()` 在右下角繪製 `v3.12.1`；字號始終依圖片寬度的三分之一
    自動縮放，文字固定為純白色，不提供字號或顏色設定。
 7. 啟動框顯示後才匯入 `lib.SingleInstance` 並檢查單實例；同一版本已在執行時
    喚醒既有視窗、關閉啟動框並退出。
@@ -457,7 +457,7 @@ time=2026-10-18 12:00:00 level=INFO action=Multi result=(...)
 
 ## 20. 版本
 
-目前版本：**3.12.0**。
+目前版本：**3.12.1**。
 
 3.8.x 主要變更：
 
@@ -679,3 +679,19 @@ time=2026-10-18 12:00:00 level=INFO action=Multi result=(...)
   被縱向拉成長條。
 - 縱向數量滑動條仍隨輸出框高度伸展，屬於預期行為。
 - 版本更新為 3.12.0。
+
+## 41. 3.12.1 Linux AppImage 打包
+
+- `script/build.sh` 在 Nuitka standalone 建置完成後，把 `build/main.dist` 或
+  `build/randname.dist` 組成 `build/AppDir`，並產生 `AppRun`、
+  `randname.desktop` 與圖示。
+- 腳本自動下載 `appimagetool` 與 AppImage type2 runtime，輸出
+  `build/randname-<版本>.linux.x86_64.AppImage`；可用 `APPIMAGETOOL`、
+  `APPIMAGE_RUNTIME` 指定本機已有檔案。
+- 設定 `SKIP_APPIMAGE=1` 可只保留 Nuitka standalone 目錄，適合不需要
+  AppImage 的本機除錯。
+- 打包時使用 `appimagetool --appimage-extract-and-run`，建置過程不要求系統安裝
+  FUSE；最終 AppImage 在用戶端仍建議有 FUSE，缺少時可加
+  `--appimage-extract-and-run`。
+- CI 同時上傳 `tar.xz` 與 AppImage，GitHub Release 一併發布兩種 Linux 包。
+- 版本更新為 3.12.1。

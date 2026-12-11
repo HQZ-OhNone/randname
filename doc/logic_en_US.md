@@ -9,7 +9,7 @@ version. This program is distributed in the hope that it will be useful, but
 WITHOUT ANY WARRANTY; see the GNU General Public License for more details.
 
 This document records the actual behaviour, hidden mechanisms, and edge cases
-of randname 3.12.0. Simplified Chinese: `logic_zh_CN.md`. Traditional Chinese:
+of randname 3.12.1. Simplified Chinese: `logic_zh_CN.md`. Traditional Chinese:
 `logic_zh_TW.md`.
 
 ## 1. Terms and modes
@@ -34,7 +34,7 @@ of randname 3.12.0. Simplified Chinese: `logic_zh_CN.md`. Traditional Chinese:
 | Path | Responsibility |
 | --- | --- |
 | `main.py` | Startup, main window, menus, status bar, page switching, memory restore |
-| `lib/version.py` | `APP_VERSION = "3.12.0"` |
+| `lib/version.py` | `APP_VERSION = "3.12.1"` |
 | `lib/Multi.py` | Multi draw algorithm |
 | `lib/Lift.py` | Lift draw algorithm |
 | `lib/ScrollMulti.py` | ScrollMulti controller |
@@ -65,7 +65,7 @@ of randname 3.12.0. Simplified Chinese: `logic_zh_CN.md`. Traditional Chinese:
 5. Load, scale, and show the splash immediately, keeping the image aspect ratio
    according to `size_mode`/`screen_ratio`/`aspect_ratio`. `processEvents()` runs
    right after it is shown; all other scanning and loading happens afterwards.
-6. `_draw_splash_version()` draws `v3.12.0` in the bottom-right corner. The
+6. `_draw_splash_version()` draws `v3.12.1` in the bottom-right corner. The
    font size always scales with the image width to one third of that width;
    the text is always pure white and has no size or colour configuration.
 7. Only after the splash is visible does the app import `lib.SingleInstance` and
@@ -847,3 +847,20 @@ Main changes in the 3.8.x series:
 - The vertical quantity slider still follows the output height; this is
   intentional.
 - Version bumped to 3.12.0.
+
+## 41. 3.12.1 Linux AppImage packaging
+
+- After the Nuitka standalone build, `script/build.sh` assembles
+  `build/main.dist` or `build/randname.dist` into `build/AppDir` and generates
+  `AppRun`, `randname.desktop`, and the icon.
+- The script downloads `appimagetool` and the AppImage type2 runtime and writes
+  `build/randname-<version>.linux.x86_64.AppImage`. `APPIMAGETOOL` and
+  `APPIMAGE_RUNTIME` can point at local copies.
+- `SKIP_APPIMAGE=1` keeps only the Nuitka standalone directory for local
+  debugging.
+- Packaging uses `appimagetool --appimage-extract-and-run`, so the build host
+  does not need FUSE. End users should have FUSE; without it they can pass
+  `--appimage-extract-and-run`.
+- CI uploads both the `tar.xz` and the AppImage, and the GitHub Release publishes
+  both Linux packages.
+- Version bumped to 3.12.1.
