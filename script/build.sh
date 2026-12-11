@@ -55,4 +55,95 @@ nuitka \
   --nofollow-import-to=PySide6.QtXml \
   main.py
 
-echo "構建完成，輸出目錄：build/"
+echo "構建完成，Nuitka 輸出目錄：build/"
+
+# ─────────────────────────────────────────────────────────────
+# Linux AppImage：把 Nuitka standalone 目錄包成單一 AppImage。
+# 設定 SKIP_APPIMAGE=1 可只保留 build/ 下的 standalone 目錄。
+# ─────────────────────────────────────────────────────────────
+if [ "${SKIP_APPIMAGE:-0}" = "1" ]; then
+  echo "已設定 SKIP_APPIMAGE=1，跳過 AppImage 打包。"
+  exit 0
+fi
+
+VERSION=$(sed -n 's/^APP_VERSION = "\([^"]*\)"/\1/p' lib/version.py | head -n 1)
+if [ -z "$VERSION" ]; then
+  echo "ERROR: 無法從 lib/version.py 讀取 APP_VERSION" >&2
+  exit 1
+fi
+
+if [ -d build/main.dist ]; then
+  DIST_DIR=build/main.dist
+elif [ -d build/randname.dist ]; then
+  DIST_DIR=build/randname.dist
+else
+  echo "ERROR: 找不到 Nuitka 輸出目錄（build/main.dist 或 build/randname.dist）" >&2
+  exit 1
+fi
+
+APPDIR=build/AppDir
+APPIMAGE_OUT="build/randname-${VERSION}.linux.x86_64.AppImage"
+rm -rf "$APPDIR"
+mkdir -p "$APPDIR/usr/bin" \
+         "$APPDIR/usr/share/applications" \
+         "$APPDIR/usr/share/icons/hicolor/256x256/apps"
+cp -a "$DIST_DIR/." "$APPDIR/usr/bin/"
+cp ui/randname1.png "$APPDIR/usr/share/icons/hicolor/256x256/apps/randname.png"
+cp ui/randname1.png "$APPDIR/randname.png"
+
+cat > "$APPDIR/randname.desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=randname
+Comment=Classroom random name picker
+Exec=randname
+Icon=randname
+Categories=Education;
+Terminal=false
+X-AppImage-Version=${VERSION}
+EOF
+cp "$APPDIR/randname.desktop" "$APPDIR/usr/share/applications/randname.desktop"
+
+cat > "$APPDIR/AppRun" <<'EOF'
+#!/bin/sh
+HERE=$(dirname "$(readlink -f "$0")")
+exec "$HERE/usr/bin/randname" "$@"
+EOF
+chmod +x "$APPDIR/AppRun" "$APPDIR/usr/bin/randname"
+
+APPIMAGETOOL_BIN="${APPIMAGETOOL:-}"
+if [ -z "$APPIMAGETOOL_BIN" ]; then
+  mkdir -p build/appimage-tools
+  APPIMAGETOOL_BIN="build/appimage-tools/appimagetool-x86_64.AppImage"
+  if [ ! -x "$APPIMAGETOOL_BIN" ]; then
+    echo "下載 appimagetool..."
+    curl -fL --retry 3 --connect-timeout 20 \
+      -o "$APPIMAGETOOL_BIN" \
+      "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage"
+    chmod +x "$APPIMAGETOOL_BIN"
+  fi
+fi
+
+APPIMAGE_RUNTIME_BIN="${APPIMAGE_RUNTIME:-}"
+if [ -z "$APPIMAGE_RUNTIME_BIN" ]; then
+  mkdir -p build/appimage-tools
+  APPIMAGE_RUNTIME_BIN="build/appimage-tools/runtime-x86_64"
+  if [ ! -x "$APPIMAGE_RUNTIME_BIN" ]; then
+    echo "下載 AppImage type2 runtime..."
+    curl -fL --retry 3 --connect-timeout 20 \
+      -o "$APPIMAGE_RUNTIME_BIN" \
+      "https://github.com/AppImage/type2-runtime/releases/download/continuous/runtime-x86_64"
+    chmod +x "$APPIMAGE_RUNTIME_BIN"
+  fi
+fi
+
+echo "打包 AppImage：${APPIMAGE_OUT}"
+rm -f "$APPIMAGE_OUT"
+# --appimage-extract-and-run 不依賴系統 FUSE，CI 與容器內也能執行。
+ARCH=x86_64 VERSION="$VERSION" "$APPIMAGETOOL_BIN" \
+  --appimage-extract-and-run \
+  --no-appstream \
+  --runtime-file "$APPIMAGE_RUNTIME_BIN" \
+  "$APPDIR" "$APPIMAGE_OUT"
+chmod +x "$APPIMAGE_OUT"
+echo "AppImage 完成：${APPIMAGE_OUT}"
