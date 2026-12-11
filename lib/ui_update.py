@@ -105,3 +105,4 @@ class Ui_UpdateDialog(object):
         self.manualButton.setText(QCoreApplication.translate("UpdateDialog", u"\u624b\u52a8\u67e5\u8be2", None))
         self.okButton.setText(QCoreApplication.translate("UpdateDialog", u"\u786e\u5b9a", None))
     # retranslateUi
+

@@ -50,3 +50,4 @@ class Ui_TextViewerDialog(object):
     def retranslateUi(self, TextViewerDialog):
         TextViewerDialog.setWindowTitle(QCoreApplication.translate("TextViewerDialog", u"\u67e5\u770b", None))
     # retranslateUi
+
