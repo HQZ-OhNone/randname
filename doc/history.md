@@ -12,6 +12,29 @@ WITHOUT ANY WARRANTY; see the GNU General Public License for more details.
 This file is appended per session: completed work, unresolved findings, and
 verification results.
 
+## 2026-12-20 / 3.13.0（发布）
+
+### 已完成 / Completed
+
+- 汇总发布 3.12.1–3.12.9：AppImage 打包、启动计时、模式切换按钮栏、双端独立 splash 启动器（实验性）、splash 提速/黑框/双重 splash/环境块修复、Wayland 原生放弃。
+- 三个未签名提交（3.12.7/3.12.8/3.12.9）经 `git rebase --exec amend -S` 全部补签（adda038/ee46b5f/21ea3b4，均 G）。
+- 发布文档：`doc/releasenote.md` 置顶 v3.13.0 双语段（脚本调 `merge_release_section`，保留文件头注释）；三份 logic 追加 §50 并把 §20 当前版本统一为 3.13.0（en_US 原滞后 3.11.3，一并修正）；README 更新版本号并新增实验性启动器（`randname-launcher`/`.exe`）使用说明。
+- 版本 3.13.0，manifest app_version 同步；发布提交带 `[upgrade]` 触发 CI。
+
+### 发现但未解决 / Found but unresolved
+
+- Windows 启动器将由 CI 首次真实编译 launcher_win.c，结果待观察；希沃白板实测与杀软行为待用户。
+- 本次发布同时带出此前未发布的 3.12.1 AppImage 功能（main 分支停在 3.12.0）。
+
+### 验证 / Verification
+
+- `.venv/bin/python -m unittest discover -s script -p 'test_*.py'`：132 项通过。
+- 3.12.9 产物已由用户测试确认正常；releasenote/logic/README 结构抽查通过。
+
+### English summary
+
+- Release 3.13.0 bundling 3.12.1–3.12.9 (AppImage packaging, startup timing logs, bottom-left mode bar, experimental standalone splash launchers, splash speedup/black-box/double-splash/env-block fixes, native Wayland dropped). Re-signed the three unsigned commits, prepended the bilingual v3.13.0 release note section, updated all docs and version to 3.13.0. 132 tests pass. Windows launcher gets its first real CI compile in this release.
+
 ## 2026-12-20 / 3.12.9
 
 ### 已完成 / Completed

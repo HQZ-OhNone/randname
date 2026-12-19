@@ -8,6 +8,28 @@
 3. 每个版本使用「中文 / English」两段，内容来自 doc/history.md 与 git 记录。
 -->
 
+## v3.13.0 — 2026-12-20
+
+### 中文
+
+- 新增 Linux AppImage 打包：官方发布提供 `randname-<版本>.linux.x86_64.AppImage`，同时保留 `tar.xz`/`tar.zst` 解包版；无 FUSE 环境可用 `--appimage-extract-and-run`。
+- 启动分阶段计时：每次启动写入一行 `startup_timing` 结构化日志（entry/app/splash/数据加载/建窗/reveal 毫秒数），便于在教室设备直接排查启动耗时。
+- 主窗口左下角新增模式切换按钮栏：`←`／当前模式／`→`，箭头循环切换四个模式页面，模式按钮点击弹出与菜单栏同源的「模式」菜单。
+- 新增实验性独立 splash 启动器（Linux 与 Windows，随包分发，默认入口不变）：在 Python/Qt 初始化之前以原生代码显示启动画面，明显缩短老设备的体感启动时间。
+- 修复进程内启动画面首屏约 1 秒的阻塞（PySide6 QSplashScreen 首显路径内同步睡眠），并修复其覆写方案导致的黑框（补显式绘制）。
+- 使用独立启动器时自动跳过进程内启动画面，避免双重窗口；原生 Wayland 方案因窗口级联限制放弃，Wayland 桌面经 XWayland 工作。
+- 版本更新为 3.13.0。
+
+### English
+
+- Linux AppImage packaging: official releases now ship `randname-<version>.linux.x86_64.AppImage` alongside the tarball; use `--appimage-extract-and-run` without FUSE.
+- Staged startup timing: every launch writes one `startup_timing` structured log line (entry/app/splash/data/window/reveal in milliseconds) for quick field diagnostics.
+- New bottom-left mode navigation bar: `←`/current mode/`→`; arrows cycle the four mode pages and the mode button pops the same "Mode" menu as the menu bar.
+- New experimental standalone splash launchers for Linux and Windows (shipped in the packages, default entry points unchanged): a native splash appears before Python/Qt init, greatly cutting perceived startup time on slow devices.
+- Fixed the ~1s first-show block of the in-process splash (synchronous sleep inside PySide6 QSplashScreen) and the black-box regression introduced by the override fix (explicit painting).
+- The in-process splash is skipped when the standalone launcher is used, avoiding double windows; the native Wayland attempt was dropped (window cascading limits) so Wayland desktops work through XWayland.
+- Version bumped to 3.13.0.
+
 ## v3.12.0 — 2026-11-22
 
 ### 中文

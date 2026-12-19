@@ -496,7 +496,7 @@ time=2026-10-18 12:00:00 level=INFO action=Multi result=(...)
 
 ## 20. 版本
 
-当前版本：**3.12.1**。
+当前版本：**3.13.0**。
 
 3.8.x 主要变化：
 
@@ -779,3 +779,9 @@ time=2026-10-18 12:00:00 level=INFO action=Multi result=(...)
 - 防回归：`test_fast_splash_show_no_one_second_block` 升级为计时+像素双断言（纯色 pixmap 的 `grab()` 中心必须等于填充色）；反向验证旧实现会失败。
 - 平台注意：offscreen 下黑框采样值为 #efefef、xcb 下为背景主题色 #202326，断言用「不等于填充色」不受平台底色影响。
 - Windows 端同次审查（本机无法编译，静态复审）发现**严重缺陷**：`build_env_block` 把新增条目写在环境块结束符（空串）之后，子进程解析不到 `RANDNAME_READY_EVENT` → 就绪通知失效，splash 会滞留到主程序退出。改用 `SetEnvironmentVariableW` + `CreateProcessW(NULL 环境)` 继承传递；另移除未用变量、加大路径缓冲、去掉不需要的 ole32.lib。`test_launcher_signal.py` 增加 `SetEnvironmentVariableW` 正向与 `GetEnvironmentStringsW`/`CREATE_UNICODE_ENVIRONMENT` 负向守卫。
+
+## 50. 3.13.0 发布说明
+
+- 本版汇总 3.12.1–3.12.9 全部变更：Linux AppImage 打包、启动分阶段计时日志、主窗口左下角模式切换按钮栏、双端独立 splash 启动器（实验性，默认入口不变）、进程内 splash 首显提速与黑框修复、启动器双重 splash 抑制与 X11/XWayland 回退、Windows 启动器环境块修复。
+- 独立启动器方案：Linux 为 X11 override-redirect + libpng（Wayland 桌面经 XWayland），Windows 为 Win32+GDI+；原生 Wayland 尝试因多窗级联/定位限制于 3.12.8 放弃。
+- 已知边界：启动器显示原始 PNG（无 Python 绘制版本号）；Windows 启动器需在 CI/真机验证杀软行为；`[splash].duration_ms` 刻意停留仍计入 reveal。

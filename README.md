@@ -17,7 +17,7 @@
 ### 技術實現
 - python3.12.10
 - qt6.11.1(pyside6)
-- 目前版本：3.12.1
+- 目前版本：3.13.0
 
 ### 許可證
 [GNU General Public License v3.0](./doc/gpl-3.0.md)
@@ -37,6 +37,7 @@ chmod +x randname-<版本>.linux.x86_64.AppImage
 ```
    若系統沒有 FUSE，可使用 `--appimage-extract-and-run` 參數，或改下載 `tar.xz` 解壓後運行 `randname`。
 3. Windows 請下載 `.7z`，解壓到合適目錄後運行 `randname.exe`
+4. 實驗性功能：解壓版目錄附帶獨立啟動程式 `randname-launcher`（Windows 為 `randname-launcher.exe`），可在主程式載入前更早顯示啟動畫面；預設入口不變，可直接執行主程式，亦可選用它啟動
 
 #### 方案二、從 Python 源碼運行
 1. 在本機配置 Python 環境，可贊考 [Python官方網站](https://www.python.org/)

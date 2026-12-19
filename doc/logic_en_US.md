@@ -583,7 +583,7 @@ Run: `QT_QPA_PLATFORM=offscreen python -m unittest discover -s script -p 'test_*
 
 ## 20. Version
 
-Current version: **3.11.3**.
+Current version: **3.13.0**.
 
 Main changes in the 3.8.x series:
 
@@ -1079,3 +1079,20 @@ Main changes in the 3.8.x series:
   unused variable, enlarged path buffers, and removed the unnecessary
   ole32.lib. `test_launcher_signal.py` gained a positive `SetEnvironmentVariableW`
   marker and negative `GetEnvironmentStringsW`/`CREATE_UNICODE_ENVIRONMENT` guards.
+
+## 50. 3.13.0 release notes
+
+- This release bundles everything from 3.12.1–3.12.9: Linux AppImage packaging,
+  staged startup timing logs, the bottom-left mode navigation bar, the
+  experimental standalone splash launchers for both platforms (default entry
+  points unchanged), the in-process splash first-show speedup and black-box
+  fix, the launcher double-splash suppression with the X11/XWayland fallback,
+  and the Windows launcher environment-block fix.
+- Launcher design: Linux uses an X11 override-redirect window plus libpng
+  (via XWayland on Wayland desktops); Windows uses Win32+GDI+. The native
+  Wayland attempt was dropped in 3.12.8 due to cascading-window and
+  positioning limitations.
+- Known edges: the launcher shows the raw PNG without the Python-drawn version
+  text; the Windows launcher still needs CI/on-device verification including
+  antivirus behavior; the intentional `[splash].duration_ms` hold still counts
+  toward the reveal timestamp.
