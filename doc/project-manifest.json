@@ -7,7 +7,7 @@
     "license": "GPL-3.0-or-later",
     "entrypoint": "main.py",
     "version_file": "lib/version.py",
-    "app_version": "3.12.7",
+    "app_version": "3.12.8",
     "python": "3.12.10",
     "gui": "PySide6 6.11.1 (Qt 6)",
     "build_tool": "Nuitka 4.1.3",
@@ -59,13 +59,11 @@
         ".name.default.toml",
         "config/",
         "doc/",
-        "script/launcher_linux.c",
-        "script/wayland/xdg-shell.xml"
+        "script/launcher_linux.c"
       ],
       "writes": [
         "lib/ui_*.py",
         "build/",
-        "build/wayland/xdg-shell.{c,h}",
         "build/main.dist/randname-launcher",
         "build/AppDir/",
         "build/randname-<version>.linux.x86_64.AppImage"
@@ -123,8 +121,8 @@
     {
       "path": "script/launcher_linux.c",
       "language": "c",
-      "purpose": "Experimental standalone splash launcher (Linux): shows ui/randname-start.png before Python/Qt startup via native Wayland (xdg-shell, fullscreen ARGB8888 shm buffer) when available, falling back to X11+libpng override-redirect, then to a transparent forwarder without any display; spawns randname, closes the splash on the ready pipe byte, child exit, or timeout, and propagates the child exit code.",
-      "invocation": "gcc -O2 -DHAVE_WAYLAND -Ibuild/wayland script/launcher_linux.c build/wayland/xdg-shell.c -lwayland-client -lX11 -lpng (run automatically by script/build.sh; Wayland part optional)",
+      "purpose": "Experimental standalone splash launcher (Linux): shows ui/randname-start.png before Python/Qt startup via an X11+libpng override-redirect window (also served on Wayland desktops through XWayland), then to a transparent forwarder when no X display opens; spawns randname, closes the splash on the ready pipe byte, child exit, or timeout, and propagates the child exit code. The native Wayland path was removed in 3.12.8.",
+      "invocation": "gcc -O2 script/launcher_linux.c -lX11 -lpng (run automatically by script/build.sh)",
       "args": [],
       "reads": [
         "ui/randname-start.png (packaged layout)",
@@ -151,29 +149,17 @@
     {
       "path": "script/test_launcher_signal.py",
       "language": "python",
-      "purpose": "Unit tests for _notify_launcher_ready() (pipe signal, invalid/empty env), static contract markers of the two launcher C prototypes, and the vendored xdg-shell protocol.",
+      "purpose": "Unit tests for _notify_launcher_ready() and _launcher_present() (pipe signal, invalid/empty env, splash suppression), plus static contract markers of the two launcher C prototypes and a guard that no native Wayland code remains.",
       "invocation": ".venv/bin/python -m unittest discover -s script -p 'test_*.py'",
       "args": [],
       "reads": [
         "main.py",
         "script/launcher_win.c",
-        "script/launcher_linux.c",
-        "script/wayland/xdg-shell.xml"
+        "script/launcher_linux.c"
       ],
       "writes": [],
       "tracked": true,
       "gpl_header": true
-    },
-    {
-      "path": "script/wayland/xdg-shell.xml",
-      "language": "xml",
-      "purpose": "Vendored xdg-shell protocol XML (wayland-protocols 1.44, stable) used by wayland-scanner to generate the launcher's Wayland client bindings; avoids a system wayland-protocols dependency.",
-      "invocation": "wayland-scanner private-code/client-header via script/build.sh",
-      "args": [],
-      "reads": [],
-      "writes": [],
-      "tracked": true,
-      "gpl_header": false
     },
     {
       "path": "script/last-history-reader.sh",
@@ -409,7 +395,7 @@
     "status_at_2026_11_22": "pass",
     "count_at_2026_12_19": 130,
     "status_at_2026_12_19": "pass",
-    "count_at_2026_12_20": 131,
+    "count_at_2026_12_20": 132,
     "status_at_2026_12_20": "pass",
     "headless_env": "QT_QPA_PLATFORM=offscreen (set inside GUI tests)",
     "policy": "logic changes must update the matching test file"

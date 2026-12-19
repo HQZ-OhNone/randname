@@ -758,3 +758,13 @@ time=2026-10-18 12:00:00 level=INFO action=Multi result=(...)
 - 選擇順序：`WAYLAND_DISPLAY` 存在→Wayland（失敗回退 X11）→ X11 失敗→無顯示降級轉發；`RANDNAME_FORCE_X11=1` 強制 X11 對照。
 - 建置整合：`script/build.sh` 偵測 `wayland-scanner`+`pkg-config wayland-client` 才帶 `-DHAVE_WAYLAND` 編譯，缺則僅 X11；CI Linux apt 新增 `libwayland-dev`。
 - 驗證：插樁採樣 + 全量迴歸（就緒阻塞、快退透傳 rc、無顯示降級、X11 強制對照、build.sh 同款命令鏈）全數通過；`test_launcher_signal.py` 新增 xdg-shell.xml 斷言與 Wayland markers（131 項）。Wayland 螢幕實際顯示由使用者複測確認。
+
+## 48. 3.12.8 放棄原生 Wayland 並消除雙重 splash
+
+- 真機回饋：經啟動器 Wayland 路徑啟動時主題圖落在螢幕右下角、正中一塊空白/黑色。截屏診斷確認兩層原因：
+  1. 啟動器的 `xdg_toplevel.configure` 處理器忽略合成器下來的尺寸/狀態，首個 configure 時 KWin 給的是級聯小窗尺寸，程式卻貼按 output 預建的全螢幕大緩衝 → 空白窗；
+  2. Wayland 用戶端無法自設位置，啟動器窗與主程式行程內 splash 窗被級聯擺放 → 觀感錯亂（X11 時代兩者自置中重疊，故未暴露）。
+- 決策：完全移除原生 Wayland 段（`launcher_linux.c` 三處 `#ifdef HAVE_WAYLAND` 與 `_GNU_SOURCE`、`script/wayland/xdg-shell.xml`、build.sh scanner 生成、CI `libwayland-dev`），統一走 X11 override-redirect；Wayland 桌面經 XWayland 同樣工作（KDE 下 `DISPLAY=:0` 自動可用）。`RANDNAME_FORCE_X11` 隨之刪除。
+- 雙重 splash 根治：`main.py` 新增 `_launcher_present()`（偵測 `RANDNAME_READY_FD`/`RANDNAME_READY_EVENT`），啟動器環境下置 `splash_enabled=False`——主程式不再另開行程內 splash，也不再等 `duration_ms`，視窗就緒即顯示；原生啟動器的秒出 splash 由就緒訊號關閉。獨立啟動（無啟動器）行為完全不變。
+- 修復回退路徑時序缺陷：無顯示降級與主迴圈尾端均改為「先 waitpid 再關管道讀端」，避免主程式就緒寫入收到 SIGPIPE 被殺導致結束碼無法透傳。
+- 驗證：`gcc -O2 -Wall -Wextra` 零警告且無 wayland 相依；XWayland 實測視窗置中 (460,290)、中心像素 dea0c8；rc=7 透傳（含無顯示降級）；啟動器拉起時 `startup_timing` 無 splash 打點且 reveal≈window，獨立啟動仍含完整 splash 打點與 2000ms 停留；全量 132 項測試通過。

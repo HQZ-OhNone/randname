@@ -2290,6 +2290,20 @@ def _notify_launcher_ready(environ=None) -> str:
     return ""
 
 
+def _launcher_present(environ=None) -> bool:
+    """检测是否由独立 splash 启动器拉起。
+
+    启动器会注入 RANDNAME_READY_FD（POSIX 管道写端）或 RANDNAME_READY_EVENT
+    （Windows 命名事件）。存在其一即说明首屏已由原生启动器绘制，主程序应跳过
+    自己的进程内 splash，避免在 Wayland/XWayland 下与启动器窗口重复叠放。
+    """
+    env = os.environ if environ is None else environ
+    return bool(
+        str(env.get("RANDNAME_READY_FD", "")).strip()
+        or str(env.get("RANDNAME_READY_EVENT", "")).strip()
+    )
+
+
 def main():
     global lift_module, multi_module, ScrollMulti, ScrollLift
     global StateManager, ThemeManager, importnames, OutputView, SlotOutputView, TextViewerDialog
@@ -2316,6 +2330,8 @@ def main():
     splash_enabled, splash_mode, splash_duration_ms, splash_config = _splash_settings(
         bootstrap_config
     )
+    # 由原生启动器拉起时首屏已显示，跳过进程内 splash，避免 XWayland 下窗口级联错位。
+    splash_enabled = splash_enabled and not _launcher_present()
     splash = None
     splash_timer = QElapsedTimer()
     splash_path = SPLASH_IMAGE_PATH

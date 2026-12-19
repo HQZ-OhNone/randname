@@ -12,6 +12,35 @@ WITHOUT ANY WARRANTY; see the GNU General Public License for more details.
 This file is appended per session: completed work, unresolved findings, and
 verification results.
 
+## 2026-12-20 / 3.12.8
+
+### 已完成 / Completed
+
+- 依用户真机反馈（Wayland 路径下主题图落右下角、正中黑块）完全移除启动器原生 Wayland 实现：`script/launcher_linux.c` 三处 `#ifdef HAVE_WAYLAND` 块与 `_GNU_SOURCE`、vendor 的 `script/wayland/xdg-shell.xml`（git rm）、build.sh 的 scanner 生成步骤、CI `libwayland-dev`；统一走 X11 override-redirect（Wayland 桌面经 XWayland），`RANDNAME_FORCE_X11` 删除。
+- 消除双重 splash：`main.py` 新增 `_launcher_present()`，检测 `RANDNAME_READY_FD`/`RANDNAME_READY_EVENT` 时置 `splash_enabled=False`——启动器拉起时主程序不再另开进程内 splash、不等 `duration_ms`，就绪即显示主窗口并由启动器关 splash；独立启动行为不变。
+- 顺带修复 3.12.7 遗留时序缺陷：无显示降级与主路径尾部改为先 `waitpid` 再关管道读端，消除子进程就绪写入 SIGPIPE 被杀（曾致 nodisp 场景 rc=1 而非 7）。
+- `test_launcher_signal.py`：移除 Wayland markers 与 xdg-shell.xml 断言，新增 `_launcher_present` 检测、无 Wayland 残留守卫（132 项）。
+- 同步 version 3.12.8、manifest（launcher_linux.c 条目、wayland 条目删除、build.sh reads/writes、tests 132）、三份 logic §48。
+
+### 发现但未解决 / Found but unresolved
+
+- Wayland 启动期 configure 尺寸不可控问题未修，只选择放弃原生路径；若未来重启 Wayland，必须按 configure 下发的 w/h 重建缓冲并等待 fullscreen state 生效后再贴图。
+- 3.12.7（fc37541）与本提交签名状态：fc37541 未签名待重签。
+
+### 验证 / Verification
+
+- `gcc -O2 -Wall -Wextra script/launcher_linux.c -lX11 -lpng` 零警告；`ldd` 无 wayland 库。
+- XWayland 实测：窗口 1000×500 居中 (460,290)、中心像素 dea0c8；x11 与无显示降级均 rc=7 透传。
+- 集成实测：启动器拉起真实主程序时 `startup_timing` 无 splash 打点、reveal=243ms≈window=237ms；独立启动保留完整 splash 打点、reveal=2224ms（含 2000ms 停留）。
+- `.venv/bin/python -m unittest discover -s script -p 'test_*.py'`：132 项通过。
+
+### English summary
+
+- Per user field feedback (Wayland path misplaced the splash), removed the launcher's native Wayland implementation entirely (C blocks, vendored xdg-shell.xml, build.sh scanner step, CI libwayland-dev); everything uses the X11 override-redirect path (via XWayland on Wayland desktops).
+- Added `_launcher_present()` in main.py: under a launcher the in-process splash is suppressed and the duration wait skipped, eliminating the cascaded double-splash windows; standalone startup is unchanged.
+- Fixed a 3.12.7 ordering defect where the pipe read end closed before waitpid, risking SIGPIPE-killed children and lost exit codes (nodisp now correctly returns 7).
+- Tests: Wayland markers replaced by no-wayland guards plus `_launcher_present` cases (132 pass). Verified X11 centering/pixels, rc propagation, and both startup modes via startup_timing. Version bumped to 3.12.8.
+
 ## 2026-12-20 / 3.12.7
 
 ### 已完成 / Completed

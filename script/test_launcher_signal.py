@@ -74,20 +74,19 @@ class LauncherSourceTests(unittest.TestCase):
         # 白屏回归防护：XCreateImage 必须用 32 位展开缓冲（bpl=w*4）。
         "xrgb_w * 4",
         "xrgb",
-        # Wayland 原型防护：条件编译、xdg 协议、显式 flush 与 ARGB 字节序。
-        "HAVE_WAYLAND",
-        "xdg_wm_base",
-        "wl_display_flush",
-        "dst[x * 4 + 0] = p[2]",
     ]
 
-    def test_xdg_protocol_vendored(self):
-        # vendor 的 xdg-shell 协议 XML 必须存在且含核心接口名。
-        path = ROOT / "script" / "wayland" / "xdg-shell.xml"
-        self.assertTrue(path.is_file(), "缺少 script/wayland/xdg-shell.xml")
-        text = path.read_text(encoding="utf-8")
-        for marker in ("xdg_wm_base", "xdg_surface", "configure"):
-            self.assertIn(marker, text)
+    def test_launcher_present_detection(self):
+        self.assertFalse(main._launcher_present({}))
+        self.assertFalse(main._launcher_present({"RANDNAME_READY_FD": "  "}))
+        self.assertTrue(main._launcher_present({"RANDNAME_READY_FD": "4"}))
+        self.assertTrue(main._launcher_present({"RANDNAME_READY_EVENT": "Local\\x"}))
+
+    def test_linux_no_wayland_left(self):
+        # 3.12.8 起放弃原生 Wayland：源码不得再引用 wayland/xdg 接口。
+        text = self._read("launcher_linux.c")
+        for marker in ("HAVE_WAYLAND", "wayland-client", "xdg_", "memfd"):
+            self.assertNotIn(marker, text, f"launcher_linux.c 残留 {marker}")
 
     def _read(self, name):
         path = ROOT / "script" / name

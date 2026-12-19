@@ -100,7 +100,6 @@ jobs:
             libxkbcommon-x11-0 \
             libx11-dev \
             libpng-dev \
-            libwayland-dev \
             zstd \
             patchelf
 

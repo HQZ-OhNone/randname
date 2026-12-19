@@ -1014,3 +1014,36 @@ Main changes in the 3.8.x series:
   the exact build.sh command chain) all pass; `test_launcher_signal.py` adds
   xdg-shell.xml assertions and Wayland markers (131 tests). Real on-screen
   Wayland display is left for user field testing.
+
+## 48. 3.12.8 Dropping native Wayland, removing the double splash
+
+- Field feedback: when launched through the launcher's Wayland path the theme
+  image landed in the bottom-right corner with a blank/black block in the
+  screen centre. Screenshot diagnosis confirmed two layers of causes:
+  1. the launcher's `xdg_toplevel.configure` handler ignored the
+     compositor-supplied size/states; on the first configure KWin reports a
+     small cascaded size while the code attached the pre-built fullscreen
+     output-sized buffer → blank window;
+  2. Wayland clients cannot position themselves, so the launcher window and
+     the main program's in-process splash window got cascaded by the
+     compositor (with X11 both centered and overlapped, hiding the issue).
+- Decision: remove the native Wayland code entirely (the three
+  `#ifdef HAVE_WAYLAND` blocks and `_GNU_SOURCE` in `launcher_linux.c`,
+  `script/wayland/xdg-shell.xml`, the scanner step in build.sh, CI's
+  `libwayland-dev`); all desktops use the X11 override-redirect path —
+  Wayland sessions work through XWayland (KDE exposes `DISPLAY=:0`).
+  `RANDNAME_FORCE_X11` was removed accordingly.
+- Double-splash root fix: `main.py` gains `_launcher_present()` (checks
+  `RANDNAME_READY_FD`/`RANDNAME_READY_EVENT`); under a launcher environment
+  `splash_enabled` is forced to False — the main program no longer opens its
+  own splash and no longer waits `duration_ms`, showing the window as soon as
+  it is ready while the launcher's instant splash closes on the ready signal.
+  Standalone launches are unchanged.
+- Fallback timing defect fixed: both the no-display fallback and the main-path
+  tail now `waitpid` before closing the pipe read end, so a child write can no
+  longer hit SIGPIPE and lose its exit code.
+- Verification: `gcc -O2 -Wall -Wextra` zero warnings and no wayland
+  dependency; on XWayland the window is centered at (460,290) with center
+  pixel dea0c8; rc=7 propagates (including no-display fallback); under the
+  launcher `startup_timing` has no splash marks and reveal≈window, standalone
+  keeps full splash marks plus the 2000 ms dwell; full suite 132 tests pass.
