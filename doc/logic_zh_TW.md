@@ -31,7 +31,7 @@ WITHOUT ANY WARRANTY; see the GNU General Public License for more details.
 
 | 路徑 | 職責 |
 | --- | --- |
-| `main.py` | 啟動、主視窗、選單、狀態列、頁面切換、記憶回填 |
+| `main.py` | 啟動、主視窗、選單、狀態列、底部模式列、頁面切換、記憶回填 |
 | `lib/version.py` | `APP_VERSION = "3.12.1"` |
 | `lib/Multi.py` | 多抽演算法 |
 | `lib/Lift.py` | 減量抽演算法 |
@@ -148,6 +148,21 @@ language.toml preferred（有效）
 - 模式、名單、數量、主題、語言、日誌等級或設定變更後呼叫
   `_update_status_info()`。
 - 版本來自 `lib/version.py`。
+
+### 底部模式切換列
+
+- 中央區域堆疊頁下方（`gridLayout` 第 1 行、狀態列之上）以裸 `QHBoxLayout` 排入
+  `←`、目前模式、`→` 三個按鈕，靠左對齊；不套容器 QWidget，避免主題 QSS 為容器
+  刷不透明底色而遮住背景圖。
+- 三個按鈕均為 `QPushButton`，樣式由主題全域按鈕 QSS 自動提供，與頁面按鈕同款；
+  字型跟隨 `[ui].font_family`，大小取 `[ui].button_font_size` 與 14 的較小值。
+- 左右箭頭依 `MODE_NAV_ORDER`（Multi→Lift→ScrollMulti→ScrollLift）循環切換、
+  首尾回繞，內部重用 `_switch_mode()`，語意與選單切換完全一致（含目標模式狀態
+  重設與 `mode_switch` 日誌）。
+- 模式按鈕文字為目前模式名（重用 `mode.*` 語言鍵，由 `_update_status_info()`
+  同步整理）；點擊呼叫 `menu_mode.exec()` 在按鈕下方彈出選單列「模式」選單，
+  共用同一 QMenu 實例，效果與選單一致。
+- 提示氣球使用 `mode_nav.prev` / `mode_nav.current` / `mode_nav.next` 鍵，三語同步。
 
 ## 6. 輸出框自適應
 
@@ -696,3 +711,14 @@ time=2026-10-18 12:00:00 level=INFO action=Multi result=(...)
   `--appimage-extract-and-run`。
 - CI 同時上傳 `tar.xz` 與 AppImage，GitHub Release 一併發布兩種 Linux 包。
 - 版本更新為 3.12.1。
+
+## 42. 3.12.2 啟動分階段計時
+
+- `main.py` 模組頂部記錄 `_START_ANCHOR`（PySide6 匯入之前），`main()` 內於 entry/app/splash/precheck/libs/data/window/reveal 里程碑打點；主視窗顯示後寫入一行 `action=startup_timing` 日誌（見 §3 第 19 條）。
+- `script/test_config.py` 新增 `_startup_summary()` 純函式單測 3 項。
+
+## 43. 3.12.3 底部模式切換列
+
+- 主視窗左下角新增 `←`/目前模式/`→` 按鈕行，循環切換四個模式頁面，模式按鈕彈出與選單列同源的「模式」選單（詳見 §5.4 底部模式切換列）。
+- `config/language.toml` 三語 pack 各新增 `mode_nav.prev/current/next` 3 個鍵。
+- 新增 `script/test_mode_nav.py`（7 項，離頻 Qt）。

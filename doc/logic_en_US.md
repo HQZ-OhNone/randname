@@ -33,7 +33,7 @@ of randname 3.12.1. Simplified Chinese: `logic_zh_CN.md`. Traditional Chinese:
 
 | Path | Responsibility |
 | --- | --- |
-| `main.py` | Startup, main window, menus, status bar, page switching, memory restore |
+| `main.py` | Startup, main window, menus, status bar, bottom mode bar, page switching, memory restore |
 | `lib/version.py` | `APP_VERSION = "3.12.1"` |
 | `lib/Multi.py` | Multi draw algorithm |
 | `lib/Lift.py` | Lift draw algorithm |
@@ -180,6 +180,26 @@ The splash uses the same algorithm with `screen_ratio = 0.25` and
 - `_update_status_info()` runs after mode, roster, quantity, theme, language,
   log-level, or configuration changes.
 - The version comes from `lib/version.py`.
+
+### Bottom mode navigation bar
+
+- Below the stacked pages in the central area (row 1 of `gridLayout`, above the
+  status bar) a bare `QHBoxLayout` holds three left-aligned buttons:
+  `←`, current mode, `→`. No container QWidget is used, so theme QSS cannot
+  paint an opaque panel over background images.
+- All three are `QPushButton`s, so the global theme button QSS styles them
+  exactly like the page buttons; the font follows `[ui].font_family` at
+  min(`[ui].button_font_size`, 14) points.
+- The arrows cycle through `MODE_NAV_ORDER`
+  (Multi→Lift→ScrollMulti→ScrollLift) with wrap-around and reuse
+  `_switch_mode()`, so behavior matches menu switching (target-mode state
+  reset and `mode_switch` logging included).
+- The mode button shows the current mode name (reusing the `mode.*` keys,
+  refreshed by `_update_status_info()`); clicking it calls `menu_mode.exec()`
+  below the button, sharing the same QMenu instance as the menu bar, with the
+  same effect.
+- Tooltips use the `mode_nav.prev` / `mode_nav.current` / `mode_nav.next`
+  keys, kept in sync across all three languages.
 
 ## 6. Output auto-fit
 
@@ -870,3 +890,22 @@ Main changes in the 3.8.x series:
 - CI uploads both the `tar.xz` and the AppImage, and the GitHub Release publishes
   both Linux packages.
 - Version bumped to 3.12.1.
+
+## 42. 3.12.2 Startup phase timing
+
+- `main.py` records `_START_ANCHOR` at module top (before the PySide6 imports)
+  and stamps entry/app/splash/precheck/libs/data/window/reveal milestones inside
+  `main()`; one `action=startup_timing` log line is written after the window is
+  shown (see item 19 in §3).
+- `script/test_config.py` gains 3 unit tests for the pure `_startup_summary()`
+  helper.
+
+## 43. 3.12.3 Bottom mode navigation bar
+
+- Added a `←`/current mode/`→` button row at the bottom-left of the main
+  window; arrows cycle the four mode pages and the mode button pops the same
+  "Mode" menu as the menu bar (see the "Bottom mode navigation bar" subsection
+  in §5).
+- `config/language.toml` gains `mode_nav.prev/current/next` keys in all three
+  language packs.
+- Added `script/test_mode_nav.py` (7 tests, offscreen Qt).

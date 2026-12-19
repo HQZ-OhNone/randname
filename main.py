@@ -42,7 +42,7 @@ from pathlib import Path
 # 必须放在重型 PySide6 导入之前，才能量到其耗时，故独立于下方导入块。
 _START_ANCHOR = time.perf_counter()
 
-from PySide6.QtCore import QElapsedTimer, QEvent, QObject, QPointF, QTimer, QUrl, Qt
+from PySide6.QtCore import QElapsedTimer, QEvent, QObject, QPoint, QPointF, QTimer, QUrl, Qt
 from PySide6.QtGui import (
     QAction,
     QActionGroup,
@@ -63,6 +63,7 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QMessageBox,
     QMenu,
+    QPushButton,
     QSplashScreen,
     QSizePolicy,
     QSlider,
@@ -90,6 +91,8 @@ MODE_SCROLL_MULTI = "ScrollMulti"
 MODE_SCROLL_LIFT = "ScrollLift"
 MODE_SINGLE = "Single"
 MODE_SCROLL_SINGLE = "ScrollSingle"
+# 底部模式栏左右箭头按此顺序循环切换四个页面（单抽/滚动单抽是数量变体，不占位次）。
+MODE_NAV_ORDER = (MODE_MULTI, MODE_LIFT, MODE_SCROLL_MULTI, MODE_SCROLL_LIFT)
 # 这些模块在 main() 中导入；提前声明便于无 GUI 的测试导入 main。
 BackgroundWidget = None
 WindowTheme = None
@@ -460,6 +463,10 @@ class MainWindow(QMainWindow):
         self.status_separators = []
         self.status_container = None
         self.status_message_label = None
+        self.mode_nav_prev = None
+        self.mode_nav_button = None
+        self.mode_nav_next = None
+        self.mode_nav_layout = None
         self.viewer_dialogs = {}
         self.background_layer = None
         self._background_enabled = False
@@ -600,6 +607,7 @@ class MainWindow(QMainWindow):
             self._setup_background_layer()
             self._bind_page_actions()
             self._build_status_widgets()
+            self._build_mode_nav()
             self._apply_ui_config()
             self._apply_theme_background(self.selected_theme)
         except Exception as exc:  # pragma: no cover - defensive path
@@ -828,6 +836,49 @@ class MainWindow(QMainWindow):
         layout.addStretch(1)
         self.statusBar().addPermanentWidget(container, 1)
 
+    # ------------------------------------------------------------------ mode nav
+    def _build_mode_nav(self):
+        """在堆叠页下方加入左箭头、当前模式、右箭头三个按钮，用于循环切换模式。"""
+        grid = getattr(self.ui_main, "gridLayout", None)
+        if grid is None or self.stacked_widget is None:
+            return
+        layout = QHBoxLayout()
+        layout.setContentsMargins(8, 2, 8, 4)
+        layout.setSpacing(8)
+        # 不放进容器 QWidget：主题 QSS 会给 QWidget 刷不透明底色并遮住背景图，
+        # 直接把行加入中央网格布局即可保持透明。
+        self.mode_nav_prev = QPushButton("←")
+        self.mode_nav_prev.setObjectName("mode_nav_prev")
+        self.mode_nav_button = QPushButton("")
+        self.mode_nav_button.setObjectName("mode_nav_button")
+        self.mode_nav_next = QPushButton("→")
+        self.mode_nav_next.setObjectName("mode_nav_next")
+        self.mode_nav_prev.clicked.connect(lambda: self._step_mode(-1))
+        self.mode_nav_next.clicked.connect(lambda: self._step_mode(1))
+        self.mode_nav_button.clicked.connect(self._popup_mode_menu)
+        layout.addWidget(self.mode_nav_prev)
+        layout.addWidget(self.mode_nav_button)
+        layout.addWidget(self.mode_nav_next)
+        layout.addStretch(1)
+        grid.addLayout(layout, grid.indexOf(self.stacked_widget) + 1, 0)
+        self.mode_nav_layout = layout
+
+    def _step_mode(self, delta):
+        """按 MODE_NAV_ORDER 循环切到上一个/下一个页面模式（首尾回绕）。"""
+        order = MODE_NAV_ORDER
+        try:
+            index = order.index(self.current_mode)
+        except ValueError:
+            index = 0
+        self._switch_mode(order[(index + delta) % len(order)])
+
+    def _popup_mode_menu(self):
+        """在按钮下方弹出菜单栏的“模式”菜单，效果与点击菜单栏完全一致。"""
+        menu = getattr(self.ui_main, "menu_mode", None)
+        if menu is None or self.mode_nav_button is None:
+            return
+        menu.exec(self.mode_nav_button.mapToGlobal(QPoint(0, self.mode_nav_button.height())))
+
     # ------------------------------------------------------------------ background / frame
     def _setup_background_layer(self):
         """把背景图层放到中央区域最底层，菜单栏和状态栏不覆盖图片。"""
@@ -964,6 +1015,12 @@ class MainWindow(QMainWindow):
             self.scroll_multi_quantity_label, self.scroll_lift_quantity_label,
         ):
             apply(widget, quantity_size)
+        # 模式栏按钮为辅助控件，字号取配置按钮字号与 14 的较小值，保持底栏紧凑。
+        nav_size = 14
+        if isinstance(button_size, (int, float)) and button_size > 0:
+            nav_size = min(int(button_size), 14)
+        for widget in (self.mode_nav_prev, self.mode_nav_button, self.mode_nav_next):
+            apply(widget, nav_size)
 
     # ------------------------------------------------------------------ menus / state
     def _select_log_level(self, level):
@@ -1080,6 +1137,10 @@ class MainWindow(QMainWindow):
                     self._t("button.draw"), self._t("button.stop_scroll_multi"),
                     self._t("state.waiting"),
                 )
+        if self.mode_nav_prev is not None:
+            self.mode_nav_prev.setToolTip(self._t("mode_nav.prev"))
+            self.mode_nav_button.setToolTip(self._t("mode_nav.current"))
+            self.mode_nav_next.setToolTip(self._t("mode_nav.next"))
 
     def _select_theme(self, name):
         app = QApplication.instance()
@@ -1399,6 +1460,8 @@ class MainWindow(QMainWindow):
             MODE_SCROLL_MULTI: "mode.ScrollMulti",
             MODE_SCROLL_LIFT: "mode.ScrollLift",
         }.get(self.current_mode, "mode.Multi")
+        if self.mode_nav_button is not None:
+            self.mode_nav_button.setText(self._t(mode_key))
         theme = self.themes.get(self.selected_theme, {})
         theme_name = LanguageManager.localized_name(
             theme.get("name", {}), self.current_language, self.languages

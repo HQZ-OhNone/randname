@@ -7,7 +7,7 @@
     "license": "GPL-3.0-or-later",
     "entrypoint": "main.py",
     "version_file": "lib/version.py",
-    "app_version": "3.12.2",
+    "app_version": "3.12.3",
     "python": "3.12.10",
     "gui": "PySide6 6.11.1 (Qt 6)",
     "build_tool": "Nuitka 4.1.3",
@@ -197,6 +197,20 @@
       "gpl_header": true
     },
     {
+      "path": "script/test_mode_nav.py",
+      "language": "python",
+      "purpose": "Offscreen GUI tests for the bottom mode navigation bar: button creation, arrow cycling with wrap-around, menu popup reuse, and language sync.",
+      "invocation": ".venv/bin/python -m unittest discover -s script -p 'test_*.py'",
+      "args": [],
+      "reads": [
+        "main.py",
+        "script/test_quantity.py"
+      ],
+      "writes": [],
+      "tracked": true,
+      "gpl_header": true
+    },
+    {
       "path": "script/test_output_fit.py",
       "language": "python",
       "purpose": "Unit tests for auto-fit output layout, font sizing, and fixed-slot grids.",
@@ -332,17 +346,21 @@
     "runner": ".venv/bin/python -m unittest discover -s script -p 'test_*.py'",
     "count_at_2026_11_22": 113,
     "status_at_2026_11_22": "pass",
+    "count_at_2026_12_19": 123,
+    "status_at_2026_12_19": "pass",
     "headless_env": "QT_QPA_PLATFORM=offscreen (set inside GUI tests)",
     "policy": "logic changes must update the matching test file"
   },
   "modules": [
     {
       "path": "main.py",
-      "purpose": "Application entrypoint: startup checks, config loading, main window, mode switching, menus, memory import/export, splash, startup phase timing, and status bar.",
+      "purpose": "Application entrypoint: startup checks, config loading, main window, mode switching, menus, bottom mode navigation bar, memory import/export, splash, startup phase timing, and status bar.",
       "provides": [
         "MainWindow",
         "config helpers",
-        "startup splash"
+        "startup splash",
+        "startup phase timing",
+        "mode navigation bar"
       ],
       "uses": [
         "lib/",

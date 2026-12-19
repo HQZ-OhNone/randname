@@ -30,7 +30,7 @@ WITHOUT ANY WARRANTY; see the GNU General Public License for more details.
 
 | 路径 | 职责 |
 | --- | --- |
-| `main.py` | 启动、主窗口、菜单、状态栏、页面切换、记忆回填、查看器入口 |
+| `main.py` | 启动、主窗口、菜单、状态栏、底部模式栏、页面切换、记忆回填、查看器入口 |
 | `lib/version.py` | `APP_VERSION = "3.12.1"` |
 | `lib/Multi.py` | 多抽算法 |
 | `lib/Lift.py` | 减量抽算法 |
@@ -149,6 +149,14 @@ language.toml 的 preferred（有效）
 - `[statusbar]` 的 `show_*` 控制显示/隐藏。
 - 切换模式、名单、数量、主题、语言、日志等级、刷新配置后调用 `_update_status_info()`。
 - 版本来自 `lib/version.py`。
+
+### 5.4 底部模式切换栏
+
+- 中央区域堆叠页下方（`gridLayout` 第 1 行，状态栏之上）以裸 `QHBoxLayout` 排入一行按钮：`←`、当前模式、`→`，左对齐。不套容器 QWidget，避免主题 QSS 给容器刷不透明底色遮住背景图。
+- 三个按钮都是 `QPushButton`，样式由主题全局按钮 QSS 自动提供，与页面按钮同款；字体跟随 `[ui].font_family`，字号取 `[ui].button_font_size` 与 14 的较小值。
+- 左右箭头按 `MODE_NAV_ORDER`（Multi→Lift→ScrollMulti→ScrollLift）循环切换、首尾回绕，内部复用 `_switch_mode()`，语义与菜单切换完全一致（含目标模式状态重置与 `mode_switch` 日志）。
+- 模式按钮文本为当前模式名（复用 `mode.*` 语言键，`_update_status_info()` 同步刷新）；点击调用 `menu_mode.exec()` 在按钮下方弹出菜单栏“模式”菜单，共用同一 QMenu 实例，效果与菜单一致。
+- 提示气泡使用 `mode_nav.prev` / `mode_nav.current` / `mode_nav.next` 键，三语同步。
 
 ## 6. 输出框自适应
 
@@ -705,3 +713,14 @@ time=2026-10-18 12:00:00 level=INFO action=Multi result=(...)
 - 打包时使用 `appimagetool --appimage-extract-and-run`，构建过程不要求系统安装 FUSE；最终 AppImage 在用户端仍建议有 FUSE，缺少时可加 `--appimage-extract-and-run`。
 - CI 同时上传 `tar.xz` 与 AppImage，GitHub Release 一并发布两种 Linux 包。
 - 版本更新为 3.12.1。
+
+## 42. 3.12.2 启动分阶段计时
+
+- `main.py` 模块顶部记录 `_START_ANCHOR`（PySide6 导入之前），`main()` 内在 entry/app/splash/precheck/libs/data/window/reveal 里程碑打点；主窗口显示后写一行 `action=startup_timing` 日志（见 §3 第 19 条）。
+- `script/test_config.py` 新增 `_startup_summary()` 纯函数单测 3 项。
+
+## 43. 3.12.3 底部模式切换栏
+
+- 主窗口左下角新增 `←`/当前模式/`→` 按钮行，循环切换四个模式页面，模式按钮弹出与菜单栏同源的“模式”菜单（详见 §5.4）。
+- `config/language.toml` 三语 pack 各新增 `mode_nav.prev/current/next` 3 个键。
+- 新增 `script/test_mode_nav.py`（7 项，离屏 Qt）。

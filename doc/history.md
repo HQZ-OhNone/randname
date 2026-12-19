@@ -12,6 +12,29 @@ WITHOUT ANY WARRANTY; see the GNU General Public License for more details.
 This file is appended per session: completed work, unresolved findings, and
 verification results.
 
+## 2026-12-19 / 3.12.3
+
+### 已完成 / Completed
+
+- 主窗口左下角新增模式切换按钮栏：`←`、当前模式、`→` 三个 `QPushButton`，位于堆叠页下方（`gridLayout` 第 1 行），裸 `QHBoxLayout` 避免容器被主题 QSS 刷底色。
+- 箭头按 `MODE_NAV_ORDER`（Multi→Lift→ScrollMulti→ScrollLift）循环切换并回绕，复用 `_switch_mode()`；模式按钮点击弹出菜单栏同款 `menu_mode`（`menu_mode.exec()`，共用实例）。
+- 模式按钮文本随 `_update_status_info()` 同步（模式/语言/主题变更均刷新）；`_retranslate()` 同步三语 tooltip（`language.toml` 各 pack 新增 `mode_nav.prev/current/next`）。
+- `_apply_ui_config()` 对三个按钮应用 `font_family`，字号取 `min(button_font_size, 14)`。
+- 新增 `script/test_mode_nav.py`（7 项离屏测试）；同步三份 `logic` 文档（§2、§5.4、§42-43）、manifest 与版本 3.12.3。
+
+### 发现但未解决 / Found but unresolved
+
+- 启动器原型（3.12.4）待做；模式栏按钮文本与状态栏 `status.mode` 使用同一批 `mode.*` 键，如后续增加第 5 个页面模式需同步扩展 `MODE_NAV_ORDER`。
+
+### 验证 / Verification
+
+- `.venv/bin/python -m unittest discover -s script -p 'test_*.py'`：123 项通过（116 + 7 新）。
+- offscreen 探针：按钮行位于堆叠页（y 493）下方（y=501，高 36），左对齐、可见，父级为 centralwidget。
+
+### English summary
+
+- Added a bottom-left mode navigation row to the main window: `←`, current-mode and `→` push buttons below the stacked pages. Arrows cycle the four page modes with wrap-around via `_switch_mode()`; the mode button pops the same `menu_mode` instance as the menu bar. Labels and tooltips stay in sync across languages. 7 new offscreen tests; full suite (123) passes. Version bumped to 3.12.3.
+
 ## 2026-12-19 / 3.12.2
 
 ### 已完成 / Completed
