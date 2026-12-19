@@ -1,0 +1,276 @@
+/*
+ * Copyright (C) 2026 HQZ-OhNone <ohnone_hqz@outlook.com>
+ *
+ * This program is free software: you can redistribute it and/or modify it
+ * under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/*
+ * 独立 splash 启动器（Linux 原型，实验性，默认发布入口仍是 randname）。
+ *
+ * 目标：在 Python/Qt 初始化之前用原生 X11 立即显示启动画面，缩短体感启动时间。
+ * 流程：
+ *   1. 按自身目录解析同目录的 randname 与 ui/randname-start.png；
+ *   2. 建立管道并通过 RANDNAME_READY_FD 传给子进程，fork+execv 启动主程序；
+ *   3. X11 override-redirect 窗口居中显示启动图（无 DISPLAY 时降级为透明转发）；
+ *   4. 收到就绪字节、子进程退出或 60 秒超时后关闭 splash；
+ *   5. 继续等待子进程退出并透传退出码（AppImage 下必须保持挂载存活）。
+ *
+ * 编译：gcc -O2 -o randname-launcher launcher_linux.c -lX11 -lpng
+ */
+
+#include <poll.h>
+#include <png.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+#include <unistd.h>
+#include <fcntl.h>
+#include <sys/wait.h>
+#include <X11/Xlib.h>
+
+#define SPLASH_TIMEOUT_MS 60000
+
+/* 当前毫秒时刻（单调时钟）。 */
+static long now_ms(void)
+{
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (long)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
+}
+
+/* 读取 PNG 并转换为 24 位 RGB 平铺缓冲；失败返回 NULL。 */
+static unsigned char *load_png_rgb(const char *path, int *width, int *height)
+{
+    FILE *fp = fopen(path, "rb");
+    if (fp == NULL) {
+        return NULL;
+    }
+    unsigned char sig[8];
+    if (fread(sig, 1, 8, fp) != 8 || png_sig_cmp(sig, 0, 8) != 0) {
+        fclose(fp);
+        return NULL;
+    }
+    png_structp png = png_create_read_struct(PNG_LIBPNG_VER_STRING, NULL, NULL, NULL);
+    png_infop info = png_create_info_struct(png);
+    if (setjmp(png_jmpbuf(png))) {
+        fclose(fp);
+        png_destroy_read_struct(&png, &info, NULL);
+        return NULL;
+    }
+    png_init_io(png, fp);
+    png_set_sig_bytes(png, 8);
+    png_read_info(png, info);
+    int w = (int)png_get_image_width(png, info);
+    int h = (int)png_get_image_height(png, info);
+    png_byte color_type = png_get_color_type(png, info);
+    png_byte bit_depth = png_get_bit_depth(png, info);
+    if (bit_depth == 16) {
+        png_set_strip_16(png);
+    }
+    if (color_type == PNG_COLOR_TYPE_PALETTE) {
+        png_set_palette_to_rgb(png);
+    }
+    if (color_type == PNG_COLOR_TYPE_GRAY && bit_depth < 8) {
+        png_set_expand_gray_1_2_4_to_8(png);
+    }
+    if (color_type == PNG_COLOR_TYPE_GRAY || color_type == PNG_COLOR_TYPE_GRAY_ALPHA) {
+        png_set_gray_to_rgb(png);
+    }
+    if (png_get_valid(png, info, PNG_INFO_tRNS)) {
+        png_set_tRNS_to_alpha(png);
+    }
+    if (color_type & PNG_COLOR_MASK_ALPHA) {
+        png_set_strip_alpha(png);
+    }
+    png_read_update_info(png, info);
+    int row_bytes = (int)png_get_rowbytes(png, info);
+    unsigned char *pixels = malloc((size_t)row_bytes * (size_t)h);
+    png_bytep *rows = malloc(sizeof(png_bytep) * (size_t)h);
+    for (int y = 0; y < h; y++) {
+        rows[y] = pixels + (size_t)y * (size_t)row_bytes;
+    }
+    png_read_image(png, rows);
+    png_destroy_read_struct(&png, &info, NULL);
+    free(rows);
+    fclose(fp);
+    if (row_bytes != w * 3) {
+        /* 极个别非 RGB 布局不满足直贴前提，交给调用方降级。 */
+        free(pixels);
+        return NULL;
+    }
+    *width = w;
+    *height = h;
+    return pixels;
+}
+
+int main(int argc, char **argv)
+{
+    char self[4096];
+    ssize_t n = readlink("/proc/self/exe", self, sizeof(self) - 1);
+    if (n <= 0) {
+        fprintf(stderr, "launcher: 无法解析自身路径\n");
+        return 1;
+    }
+    self[n] = '\0';
+    char *slash = strrchr(self, '/');
+    if (slash != NULL) {
+        *slash = '\0';
+    }
+    char app[4200];
+    char splash[4200];
+    snprintf(app, sizeof(app), "%s/randname", self);
+    snprintf(splash, sizeof(splash), "%s/ui/randname-start.png", self);
+
+    /* 就绪管道：读端加 CLOEXEC 供本进程等待；写端由子进程继承。 */
+    int fds[2];
+    int pipe_ready = (pipe(fds) == 0);
+    if (pipe_ready) {
+        fcntl(fds[0], F_SETFD, FD_CLOEXEC);
+    }
+
+    /* 组装子进程 argv（透传启动器收到的参数）。 */
+    char **child_argv = calloc((size_t)argc + 1, sizeof(char *));
+    child_argv[0] = app;
+    for (int i = 1; i < argc; i++) {
+        child_argv[i] = argv[i];
+    }
+
+    pid_t child = fork();
+    if (child < 0) {
+        fprintf(stderr, "launcher: fork 失败\n");
+        return 1;
+    }
+    if (child == 0) {
+        if (pipe_ready) {
+            char fd_text[16];
+            snprintf(fd_text, sizeof(fd_text), "%d", fds[1]);
+            setenv("RANDNAME_READY_FD", fd_text, 1);
+            close(fds[0]);
+        }
+        execv(app, child_argv);
+        _exit(127);
+    }
+    free(child_argv);
+    if (pipe_ready) {
+        close(fds[1]);
+    }
+
+    /* 无 DISPLAY（纯 Wayland 无 XWayland 等）时降级：不显示 splash，仅转发等待。 */
+    Display *dpy = XOpenDisplay(NULL);
+    if (dpy == NULL) {
+        int status = 0;
+        waitpid(child, &status, 0);
+        return WIFEXITED(status) ? WEXITSTATUS(status) : 1;
+    }
+
+    int screen = DefaultScreen(dpy);
+    Window root = RootWindow(dpy, screen);
+    int depth = DefaultDepth(dpy, screen);
+    Visual *visual = DefaultVisual(dpy, screen);
+
+    int img_w = 0;
+    int img_h = 0;
+    unsigned char *pixels = load_png_rgb(splash, &img_w, &img_h);
+    int win_w = img_w > 0 ? img_w : 600;
+    int win_h = img_h > 0 ? img_h : 300;
+    int screen_w = DisplayWidth(dpy, screen);
+    int screen_h = DisplayHeight(dpy, screen);
+    if (win_w * 10 > screen_w * 9) {
+        win_w = screen_w * 9 / 10;
+    }
+    if (win_h * 10 > screen_h * 9) {
+        win_h = screen_h * 9 / 10;
+    }
+
+    XSetWindowAttributes attrs;
+    memset(&attrs, 0, sizeof(attrs));
+    attrs.override_redirect = True;
+    attrs.background_pixel = WhitePixel(dpy, screen);
+    attrs.event_mask = ExposureMask;
+    Window win = XCreateWindow(
+        dpy, root, (screen_w - win_w) / 2, (screen_h - win_h) / 2,
+        win_w, win_h, 0, depth, InputOutput, visual,
+        CWOverrideRedirect | CWBackPixel | CWEventMask, &attrs);
+    XStoreName(dpy, win, "randname");
+
+    /* 深度不是 24 或图像解码失败时不贴图，仅显示纯色窗口占位。 */
+    XImage *image = NULL;
+    if (pixels != NULL && depth == 24) {
+        image = XCreateImage(dpy, visual, (unsigned int)depth, ZPixmap, 0,
+                             (char *)pixels, (unsigned int)img_w, (unsigned int)img_h,
+                             32, img_w * 3);
+    }
+
+    XMapRaised(dpy, win);
+    /* XWayland 下需要一次同步确保映射对其他客户端立即可见（实测差异）。 */
+    XSync(dpy, False);
+    if (image != NULL) {
+        GC gc = DefaultGC(dpy, screen);
+        XPutImage(dpy, win, gc, image, 0, 0, 0, 0, (unsigned int)img_w, (unsigned int)img_h);
+        XFlush(dpy);
+    }
+
+    int display_fd = ConnectionNumber(dpy);
+    long deadline = now_ms() + SPLASH_TIMEOUT_MS;
+    int child_done = 0;
+    int child_status = 0;
+    while (!child_done) {
+        long left = deadline - now_ms();
+        if (left <= 0) {
+            break;
+        }
+        struct pollfd pfds[2];
+        int count = 1;
+        pfds[0].fd = display_fd;
+        pfds[0].events = POLLIN;
+        if (pipe_ready) {
+            pfds[1].fd = fds[0];
+            pfds[1].events = POLLIN;
+            count = 2;
+        }
+        if (poll(pfds, (nfds_t)count, (int)left) > 0 && count == 2 && pfds[1].revents != 0) {
+            break; /* 主程序已发来就绪字节（或管道已断开）。 */
+        }
+        /* 消费并绘制待处理的 X 事件。 */
+        while (XPending(dpy) > 0) {
+            XEvent event;
+            XNextEvent(dpy, &event);
+            if (event.type == Expose && image != NULL) {
+                GC gc = DefaultGC(dpy, screen);
+                XPutImage(dpy, win, gc, image, 0, 0, 0, 0,
+                          (unsigned int)img_w, (unsigned int)img_h);
+                XFlush(dpy);
+            }
+        }
+        pid_t reaped = waitpid(child, &child_status, WNOHANG);
+        if (reaped == child) {
+            child_done = 1;
+        }
+    }
+    /* 先关闭 splash：收到就绪信号后立即销毁窗口，不让启动图拖到子进程退出。 */
+    XDestroyWindow(dpy, win);
+    XCloseDisplay(dpy);
+    if (image == NULL) {
+        free(pixels);
+    }
+    if (pipe_ready) {
+        close(fds[0]);
+    }
+    /* 兜底：等待子进程退出以回收并读取退出码（AppImage 需保持挂载存活）。 */
+    if (!child_done) {
+        waitpid(child, &child_status, 0);
+    }
+    return WIFEXITED(child_status) ? WEXITSTATUS(child_status) : 1;
+}

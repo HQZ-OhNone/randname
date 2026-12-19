@@ -12,6 +12,35 @@ WITHOUT ANY WARRANTY; see the GNU General Public License for more details.
 This file is appended per session: completed work, unresolved findings, and
 verification results.
 
+## 2026-12-19 / 3.12.4
+
+### 已完成 / Completed
+
+- 新增双端实验性独立 splash 启动器：`script/launcher_linux.c`（X11 override-redirect + libpng + pipe 就绪信号 + 无 DISPLAY 降级）、`script/launcher_win.c`（Win32 置顶弹窗 + GDI+ + 命名事件 + 60s 超时）。
+- `main.py` 新增 `_notify_launcher_ready()` 并在 `reveal_window` 内调用；`import os`、`QPoint`、`QPushButton` 等前置改动一并生效（QPoint/QPushButton 实为 3.12.3 引入）。
+- 构建集成：`script/build.sh` dist 定位前移并加 gcc 编译（工具缺失时跳过并提示）；`script/build.bat` 检测 `cl` 后编译；CI 增加 `libx11-dev`/`libpng-dev` 与 `ilammy/msvc-dev-cmd`。
+- 修复实测发现的时序缺陷：启动器原先等子进程退出才销毁 splash，改为就绪后立即关闭、继续阻塞等待以透传退出码（保住 AppImage FUSE 挂载）。
+- XWayland 实测中 `XMapRaised` 后不加 `XSync` 时窗口对同服务器其他客户端短暂不可见，已补 `XSync`。
+- 新增 `script/test_launcher_signal.py`（6 项）；默认入口不变；同步三份 logic 文档 §44、manifest（新增 3 条脚本登记、build 条目 reads/writes/purpose、tests 计数 129）；版本 3.12.4。
+
+### 发现或未解决 / Found but unresolved
+
+- Windows 原型本机无 MSVC，仅通过源码契约测试，需在 CI（含 msvc-dev-cmd）编译并在希沃白板实测（关注杀软误报）。
+- 启动器显示的 splash 无 Python 绘制的版本号，若未来转正需评估构建期预烘焙版本号图片。
+- AppImage 内使用启动器的完整链路（FUSE 挂载下 fork+exec 与等待语义）仅有代码级保证，需在真实 AppImage 内复测。
+
+### 验证 / Verification
+
+- `gcc -O2 -Wall -Wextra` 编译零警告；XWayland 实测：0.5s 窗口可见、就绪信号后 <0.3s 关闭、退出码 7 透传、无 DISPLAY 降级 rc=7、真实主程序端到端 reveal 后 splash 关闭。
+- `bash -n script/build.sh` 通过；manifest JSON 解析通过。
+- `.venv/bin/python -m unittest discover -s script -p 'test_*.py'`：129 项通过。
+
+### English summary
+
+- Added experimental standalone splash launchers for both platforms (Linux: X11+libpng with a ready pipe; Windows: Win32+GDI+ with a named event), a `_notify_launcher_ready()` hook in `main.py`, and optional build/CI integration; default entry points unchanged.
+- Fixed a real timing bug found on XWayland (splash was only destroyed after child exit; now closes on ready signal then waits to propagate the exit code) and added the required `XSync` after mapping.
+- 6 new unit tests; full suite 129 pass. Linux prototype verified locally end-to-end; Windows prototype awaits CI and field testing. Version bumped to 3.12.4.
+
 ## 2026-12-19 / 3.12.3
 
 ### 已完成 / Completed

@@ -55,6 +55,24 @@ nuitka ^
   main.py
 if errorlevel 1 goto :fail
 
+REM 定位 Nuitka 输出目录，编译实验性独立 splash 启动器（仅随包分发，默认入口不变）。
+set DIST_DIR=build\randname.dist
+if not exist "%DIST_DIR%" set DIST_DIR=build\main.dist
+if not exist "%DIST_DIR%" goto :launcher_done
+where cl >nul 2>nul
+if errorlevel 1 (
+    echo 未检测到 MSVC cl，跳过启动器编译。
+    goto :launcher_done
+)
+cl /nologo /O2 /utf-8 /Fe:"%DIST_DIR%\randname-launcher.exe" script\launcher_win.c user32.lib gdi32.lib gdiplus.lib ole32.lib /link /SUBSYSTEM:WINDOWS
+if errorlevel 1 (
+    echo WARN: 启动器编译失败，跳过（不影响主程序打包）。
+    del /q "%DIST_DIR%\randname-launcher.exe" >nul 2>nul
+) else (
+    echo 启动器已编译：%DIST_DIR%\randname-launcher.exe
+)
+:launcher_done
+
 echo 構建完成，輸出目錄：build\
 if not defined CI pause
 exit /b 0

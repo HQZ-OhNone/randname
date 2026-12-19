@@ -32,6 +32,7 @@ it under certain conditions; check GPLv3 for details.
 
 import gc
 import logging
+import os
 import sys
 import time
 import tomllib
@@ -2240,6 +2241,41 @@ def _startup_summary(origin: float, marks: dict) -> str:
     return ";".join(parts)
 
 
+def _notify_launcher_ready(environ=None) -> str:
+    """通知独立启动器（原型）关闭 splash；无启动器环境时静默跳过。
+
+    Linux/macOS：启动器通过 RANDNAME_READY_FD 传入继承的管道写端，写 1 字节。
+    Windows：启动器通过 RANDNAME_READY_EVENT 传入命名事件，OpenEvent+SetEvent。
+    返回 "pipe"/"event"/""，便于测试与日志。
+    """
+    env = os.environ if environ is None else environ
+    fd_text = str(env.get("RANDNAME_READY_FD", "")).strip()
+    if fd_text:
+        try:
+            fd = int(fd_text)
+            os.write(fd, b"1")
+            os.close(fd)
+            return "pipe"
+        except (OSError, ValueError):
+            return ""
+    if sys.platform == "win32":
+        event_name = str(env.get("RANDNAME_READY_EVENT", "")).strip()
+        if event_name:
+            try:
+                import ctypes
+
+                kernel32 = ctypes.windll.kernel32
+                # EVENT_MODIFY_STATE = 0x0002；事件由启动器创建，可能已被关闭。
+                handle = kernel32.OpenEventW(0x0002, False, event_name)
+                if handle:
+                    kernel32.SetEvent(handle)
+                    kernel32.CloseHandle(handle)
+                    return "event"
+            except Exception:
+                pass
+    return ""
+
+
 def main():
     global lift_module, multi_module, ScrollMulti, ScrollLift
     global StateManager, ThemeManager, importnames, OutputView, SlotOutputView, TextViewerDialog
@@ -2460,6 +2496,8 @@ def main():
             activation_requests.clear()
             activate_window()
         _mark("reveal")
+        # 若由独立启动器拉起，此刻通知其关闭 splash。
+        _notify_launcher_ready()
         StateManager.log(
             "INFO", "startup_timing", result=_startup_summary(_START_ANCHOR, startup_marks)
         )

@@ -724,3 +724,14 @@ time=2026-10-18 12:00:00 level=INFO action=Multi result=(...)
 - 主窗口左下角新增 `←`/当前模式/`→` 按钮行，循环切换四个模式页面，模式按钮弹出与菜单栏同源的“模式”菜单（详见 §5.4）。
 - `config/language.toml` 三语 pack 各新增 `mode_nav.prev/current/next` 3 个键。
 - 新增 `script/test_mode_nav.py`（7 项，离屏 Qt）。
+
+## 44. 3.12.4 双端独立 splash 启动器（实验原型）
+
+- 目标：在 Python/Qt 初始化之前用原生代码显示启动画面，缩短老设备体感启动时间（本机基线：PySide6 导入约 0.1–0.5s、QApplication 约 1s、首次渲染约 1s）。
+- `script/launcher_linux.c`：X11 override-redirect 窗口 + libpng 直贴；`fork`+`execv` 启动同目录 `randname`；就绪信号用管道（子进程继承写端，环境变量 `RANDNAME_READY_FD` 传递 fd）；无 DISPLAY 时降级为透明转发。
+- `script/launcher_win.c`：Win32 置顶弹窗 + GDI+ 绘图；`CreateProcessW` 启动同目录 `randname.exe`，注入 `RANDNAME_READY_EVENT` 命名事件；`MsgWaitForMultipleObjects` 等待「事件/子进程退出/用户关闭/60s 超时」。
+- Python 侧 `main.py` 新增 `_notify_launcher_ready()`：`reveal_window` 后写管道字节或 `ctypes OpenEventW/SetEvent`；无启动器环境静默跳过。重复实例等提前退出无需通知——启动器同时等待子进程句柄。
+- 关闭时序修正：启动器收到就绪信号后立即销毁 splash 窗口，之后仍阻塞等待子进程退出并透传退出码（AppImage FUSE 挂载须保持存活）。
+- 构建集成：`script/build.sh` 把 dist 目录定位前移并追加 gcc 编译（缺 gcc/x11/libpng 时跳过）；`script/build.bat` 检测 `cl` 后编译；CI Linux 依赖新增 `libx11-dev`、`libpng-dev`，Windows 新增 `ilammy/msvc-dev-cmd` 步骤。
+- 默认入口不变（AppRun/desktop/发布说明仍指向主程序），启动器仅随包分发；已知差异：启动器显示原始 PNG，无 Python 绘制版本号。
+- 测试：`script/test_launcher_signal.py`（6 项）；Linux 原型本机编译并通过 XWayland 实测（映射、就绪关闭、退出码透传、无 DISPLAY 降级、真实主程序端到端）；Windows 原型仅源码契约测试，待 CI 编译与真机验证。

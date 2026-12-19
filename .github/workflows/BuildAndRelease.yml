@@ -98,6 +98,8 @@ jobs:
             libxcb-xfixes0 \
             libxcb-xkb1 \
             libxkbcommon-x11-0 \
+            libx11-dev \
+            libpng-dev \
             zstd \
             patchelf
 
@@ -180,6 +182,9 @@ jobs:
           key: ${{ runner.os }}-nuitka-${{ hashFiles('**/*.py') }}
           restore-keys: |
             ${{ runner.os }}-nuitka-
+
+      - name: Set up MSVC environment (experimental launcher)
+        uses: ilammy/msvc-dev-cmd@v1
 
       - name: Build with script\build.bat
         shell: cmd

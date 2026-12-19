@@ -7,3 +7,6 @@ doc/memory.json
 doc/memory.json.tmp
 config49.toml
 name49.toml
+
+# agent task state
+.opencode/

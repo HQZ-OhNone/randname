@@ -909,3 +909,37 @@ Main changes in the 3.8.x series:
 - `config/language.toml` gains `mode_nav.prev/current/next` keys in all three
   language packs.
 - Added `script/test_mode_nav.py` (7 tests, offscreen Qt).
+
+## 44. 3.12.4 Cross-platform standalone splash launchers (experimental)
+
+- Goal: show the startup image with native code before Python/Qt
+  initialization to cut perceived startup time on slow devices (local
+  baseline: PySide6 import ~0.1-0.5s, QApplication ~1s, first paint ~1s).
+- `script/launcher_linux.c`: X11 override-redirect window plus libpng blit;
+  `fork`+`execv` starts the sibling `randname`; readiness uses a pipe (the
+  child inherits the write end, fd passed via `RANDNAME_READY_FD`); with no
+  DISPLAY it degrades to a transparent forwarder.
+- `script/launcher_win.c`: topmost Win32 popup plus GDI+ drawing;
+  `CreateProcessW` starts the sibling `randname.exe` with the
+  `RANDNAME_READY_EVENT` named event injected;
+  `MsgWaitForMultipleObjects` waits for event / child exit / user dismiss /
+  60s timeout.
+- Python side: `main.py` gains `_notify_launcher_ready()`, called after
+  `reveal_window` to write the pipe byte or `ctypes OpenEventW/SetEvent`; it
+  no-ops without a launcher environment. Early exits (duplicate instance)
+  need no signal because the launchers also wait on the child handle.
+- Close timing: the launcher destroys the splash immediately on the ready
+  signal, then still blocks until the child exits and propagates its exit
+  code (AppImage FUSE mounts must stay alive).
+- Build integration: `script/build.sh` moved dist detection earlier and added
+  a gcc step (skipped without gcc/x11/libpng); `script/build.bat` compiles
+  when `cl` is found; CI adds `libx11-dev`/`libpng-dev` on Linux and an
+  `ilammy/msvc-dev-cmd` step on Windows.
+- Default entry points stay unchanged (AppRun/desktop/release notes still
+  point at the main program); launchers ship alongside. Known gap: launcher
+  splash shows the raw PNG without the Python-drawn version text.
+- Testing: `script/test_launcher_signal.py` (6 tests); the Linux prototype was
+  compiled and verified locally on XWayland (mapping, ready-close timing,
+  exit-code propagation, no-DISPLAY fallback, real end-to-end app); the
+  Windows prototype has source-contract tests only and awaits CI compilation
+  and field verification.

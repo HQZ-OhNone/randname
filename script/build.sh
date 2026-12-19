@@ -58,6 +58,29 @@ nuitka \
 echo "構建完成，Nuitka 輸出目錄：build/"
 
 # ─────────────────────────────────────────────────────────────
+# 定位 Nuitka 輸出目錄，並編譯實驗性獨立 splash 啟動器。
+# 啟動器僅隨包分發，默認入口仍是 randname；編譯失敗不中斷構建。
+# ─────────────────────────────────────────────────────────────
+if [ -d build/main.dist ]; then
+  DIST_DIR=build/main.dist
+elif [ -d build/randname.dist ]; then
+  DIST_DIR=build/randname.dist
+else
+  echo "ERROR: 找不到 Nuitka 輸出目錄（build/main.dist 或 build/randname.dist）" >&2
+  exit 1
+fi
+
+if command -v gcc >/dev/null 2>&1 && pkg-config --exists x11 libpng; then
+  if gcc -O2 -o "$DIST_DIR/randname-launcher" script/launcher_linux.c $(pkg-config --cflags --libs x11 libpng); then
+    echo "啟動器已編譯：$DIST_DIR/randname-launcher"
+  else
+    echo "WARN: 啟動器編譯失敗，跳過（不影響主程序打包）。" >&2
+  fi
+else
+  echo "未偵測到 gcc 或 x11/libpng 開發頭文件，跳過啟動器編譯。"
+fi
+
+# ─────────────────────────────────────────────────────────────
 # Linux AppImage：把 Nuitka standalone 目錄包成單一 AppImage。
 # 設定 SKIP_APPIMAGE=1 可只保留 build/ 下的 standalone 目錄。
 # ─────────────────────────────────────────────────────────────
@@ -69,15 +92,6 @@ fi
 VERSION=$(sed -n 's/^APP_VERSION = "\([^"]*\)"/\1/p' lib/version.py | head -n 1)
 if [ -z "$VERSION" ]; then
   echo "ERROR: 無法從 lib/version.py 讀取 APP_VERSION" >&2
-  exit 1
-fi
-
-if [ -d build/main.dist ]; then
-  DIST_DIR=build/main.dist
-elif [ -d build/randname.dist ]; then
-  DIST_DIR=build/randname.dist
-else
-  echo "ERROR: 找不到 Nuitka 輸出目錄（build/main.dist 或 build/randname.dist）" >&2
   exit 1
 fi
 
