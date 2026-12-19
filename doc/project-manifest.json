@@ -7,7 +7,7 @@
     "license": "GPL-3.0-or-later",
     "entrypoint": "main.py",
     "version_file": "lib/version.py",
-    "app_version": "3.12.8",
+    "app_version": "3.12.9",
     "python": "3.12.10",
     "gui": "PySide6 6.11.1 (Qt 6)",
     "build_tool": "Nuitka 4.1.3",
@@ -135,8 +135,8 @@
     {
       "path": "script/launcher_win.c",
       "language": "c",
-      "purpose": "Experimental standalone splash launcher (Windows): shows ui\\randname-start.png via Win32+GDI+ before Python/Qt startup, spawns randname.exe, waits on the named ready event (RANDNAME_READY_EVENT), child exit, or timeout, then propagates the child exit code.",
-      "invocation": "cl /nologo /O2 /utf-8 /Fe:randname-launcher.exe script\\launcher_win.c user32.lib gdi32.lib gdiplus.lib ole32.lib /link /SUBSYSTEM:WINDOWS (run automatically by script/build.bat when MSVC is present)",
+      "purpose": "Experimental standalone splash launcher (Windows): shows ui\\randname-start.png via Win32+GDI+ before Python/Qt startup, spawns randname.exe inheriting RANDNAME_READY_EVENT from the process environment, waits on the named event, child exit, or timeout, then propagates the child exit code.",
+      "invocation": "cl /nologo /O2 /utf-8 /Fe:randname-launcher.exe script\\launcher_win.c user32.lib gdi32.lib gdiplus.lib /link /SUBSYSTEM:WINDOWS (run automatically by script/build.bat when MSVC is present)",
       "args": [],
       "reads": [
         "ui\\randname-start.png (packaged layout)",

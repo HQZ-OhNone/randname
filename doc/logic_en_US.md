@@ -972,11 +972,14 @@ Main changes in the 3.8.x series:
   straight through `QWidget.event`. Local measurement: splash appears in
   152ms (was 1137ms) and the window is ready in 229ms (was 1200ms).
 - Cost: the class-specific blank-cursor-on-activate and unused `message()`
-  feature are dropped; display and `finish()` behavior are unchanged.
+  feature are dropped. The claim that display and `finish()` behavior were
+  unchanged was wrong: 3.12.6 introduced a black-box regression (see §49),
+  fixed in 3.12.9.
 - Configuration note (unchanged): the remaining ~2000ms before reveal is the
   deliberate `[splash] mode=1 + duration_ms=2000` hold; set
   `duration_ms=800` or `mode=0` to shorten it.
-- Regression guard: `test_config.py` asserts first-show under 500ms.
+- Regression guard: `test_config.py` asserts first-show under 500ms and that
+  the rendered center pixel equals the fill color (see §49).
 
 ## 47. 3.12.7 Native Wayland support for the Linux launcher
 
@@ -1047,3 +1050,32 @@ Main changes in the 3.8.x series:
   pixel dea0c8; rc=7 propagates (including no-display fallback); under the
   launcher `startup_timing` has no splash marks and reveal≈window, standalone
   keeps full splash marks plus the 2000 ms dwell; full suite 132 tests pass.
+
+## 49. 3.12.9 Fixing the FastSplashScreen black-box regression
+
+- Symptom: launching `randname`/AppImage directly showed a black splash box
+  (present since 3.12.6; the native C/X11 launcher was unaffected).
+- Root cause: after overriding `event()`, the inherited
+  `QSplashScreen.paintEvent` was never dispatched (measured 0 calls), so only
+  the background painted while the pixmap data stayed correct. The earlier
+  check only measured timing, and XWayland `winId` grabs return black for any
+  window (even a QLabel control), which masked it.
+- Fix: `FastSplashScreen` now also overrides `paintEvent()` and draws
+  `self.pixmap()` via `QPainter.drawPixmap(self.rect(), ...)` (the pixmap
+  already carries config scaling and the version text). Measured xcb 23ms and
+  offscreen 5ms, with grab center matching the PNG color dea0c8.
+- Regression guard: `test_fast_splash_show_no_one_second_block` now asserts
+  both timing and that the `grab()` center equals the solid fill color; a
+  reverse check confirms the old implementation fails it.
+- Platform note: offscreen samples #efefef and xcb samples the theme
+  background #202326 for an unpainted splash; asserting "not the fill color"
+  avoids depending on the platform background.
+- Windows review (same commit; not compilable locally, static audit) found a
+  **critical defect**: `build_env_block` appended the new entry after the
+  environment block's terminating empty string, so the child never parsed
+  `RANDNAME_READY_EVENT` — readiness never signaled and the splash would
+  linger until the app exited. Switched to `SetEnvironmentVariableW` plus
+  `CreateProcessW` with a NULL environment (inheritance); also dropped an
+  unused variable, enlarged path buffers, and removed the unnecessary
+  ole32.lib. `test_launcher_signal.py` gained a positive `SetEnvironmentVariableW`
+  marker and negative `GetEnvironmentStringsW`/`CREATE_UNICODE_ENVIRONMENT` guards.

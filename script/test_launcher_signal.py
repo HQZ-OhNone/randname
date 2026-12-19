@@ -62,6 +62,9 @@ class LauncherSourceTests(unittest.TestCase):
         "RANDNAME_READY_EVENT",
         "CreateEventW",
         "MsgWaitForMultipleObjects",
+        # 环境传递回归防护：必须走进程环境继承，不得手工拼环境块
+        # （曾把条目写在块结束符之后，子进程读不到事件名）。
+        "SetEnvironmentVariableW",
     ]
     MARKERS_LINUX = [
         "randname",
@@ -103,6 +106,9 @@ class LauncherSourceTests(unittest.TestCase):
         text = self._read("launcher_win.c")
         for marker in self.MARKERS_WIN:
             self.assertIn(marker, text)
+        # 负向守卫：不再手工拼 CreateProcessW 环境块（历史缺陷来源）。
+        for banned in ("GetEnvironmentStringsW", "CREATE_UNICODE_ENVIRONMENT"):
+            self.assertNotIn(banned, text, f"launcher_win.c 残留 {banned}")
 
     def test_linux_markers(self):
         text = self._read("launcher_linux.c")

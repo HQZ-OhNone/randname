@@ -747,9 +747,9 @@ time=2026-10-18 12:00:00 level=INFO action=Multi result=(...)
 - splash 块细分打点：entry/app 后新增 pixmap_load、pixmap_scale、version_draw、splash_show 四个里程碑。
 - 归因（gdb 栈采样）：图片加载+缩放+版本号绘制合计 <30ms；整 1 秒来自 `QSplashScreen::event()` 首次 Show 路径内的同步 `nanosleep`（PySide6 6.11.1，offscreen 与 xcb 一致，每次首显都发生，非一次性初始化；移除事件过滤器、关闭 translucent/stack 属性、子类空 paintEvent 均不消除）。
 - 修复：`FastSplashScreen(QSplashScreen)` 覆写 `event()` 直接走 `QWidget.event`。本机实测 splash 出现耗时 1137ms→152ms，主窗口就绪 1200ms→229ms。
-- 代价：失去该类特有的激活时隐藏鼠标指针与 `message()` 提示（本项目未使用），显示与 `finish()` 行为不变。
+- 代价：失去该类特有的激活时隐藏鼠标指针与 `message()` 提示（本项目未使用）。当时以为显示与 `finish()` 不变，实际 3.12.6 引入黑框回归（见 §49），3.12.9 已修复。
 - 配置建议（未改动）：`reveal` 剩余 ~2000ms 为 `[splash] mode=1 + duration_ms=2000` 的刻意停留；欲更快可改 `duration_ms=800` 或 `mode=0`。
-- 防回归：`test_config.py` 新增首显耗时 <500ms 断言。
+- 防回归：`test_config.py` 首显断言现为「耗时 <500ms 且 grab() 中心像素等于填充色」双条件（见 §49）。
 
 ## 47. 3.12.7 Linux 启动器 Wayland 原生支持
 
@@ -770,3 +770,12 @@ time=2026-10-18 12:00:00 level=INFO action=Multi result=(...)
 - 双重 splash 根治：`main.py` 新增 `_launcher_present()`（检测 `RANDNAME_READY_FD`/`RANDNAME_READY_EVENT`），启动器环境下置 `splash_enabled=False`——主程序不再另开进程内 splash，也不再等 `duration_ms`，窗口就绪即显示；原生启动器的秒出 splash 由就绪信号关闭。独立启动（无启动器）行为完全不变。
 - 修复回退路径时序缺陷：无显示降级与主循环尾部均改为「先 waitpid 再关管道读端」，避免主程序就绪写入收到 SIGPIPE 被杀导致退出码无法透传。
 - 验证：`gcc -O2 -Wall -Wextra` 零警告且无 wayland 依赖；XWayland 实测窗口居中 (460,290)、中心像素 dea0c8；rc=7 透传（含无显示降级）；启动器拉起时 `startup_timing` 无 splash 打点且 reveal≈window，独立启动仍含完整 splash 打点与 2000ms 停留；全量 132 项测试通过。
+
+## 49. 3.12.9 修复 FastSplashScreen 黑框回归
+
+- 现象：经 `randname`/AppImage 直接启动时 splash 呈黑框（3.12.6 起存在；启动器为原生 C/X11 不受影响）。
+- 根因：覆写 `event()` 后，继承的 `QSplashScreen.paintEvent` 不再被触发（实测调用 0 次），窗口只画背景色；pixmap 数据本身完好。当时仅验证计时、且 XWayland 下 winId 抓屏对任何窗口恒黑（连 QLabel 对照也黑），掩盖了问题。
+- 修复：`FastSplashScreen` 同时覆写 `paintEvent()`，`QPainter.drawPixmap(self.rect(), self.pixmap())` 手动绘制（pixmap 已含配置缩放与版本号）。实测 xcb 23ms、offscreen 5ms，grab 中心 = PNG 中心色 dea0c8。
+- 防回归：`test_fast_splash_show_no_one_second_block` 升级为计时+像素双断言（纯色 pixmap 的 `grab()` 中心必须等于填充色）；反向验证旧实现会失败。
+- 平台注意：offscreen 下黑框采样值为 #efefef、xcb 下为背景主题色 #202326，断言用「不等于填充色」不受平台底色影响。
+- Windows 端同次审查（本机无法编译，静态复审）发现**严重缺陷**：`build_env_block` 把新增条目写在环境块结束符（空串）之后，子进程解析不到 `RANDNAME_READY_EVENT` → 就绪通知失效，splash 会滞留到主程序退出。改用 `SetEnvironmentVariableW` + `CreateProcessW(NULL 环境)` 继承传递；另移除未用变量、加大路径缓冲、去掉不需要的 ole32.lib。`test_launcher_signal.py` 增加 `SetEnvironmentVariableW` 正向与 `GetEnvironmentStringsW`/`CREATE_UNICODE_ENVIRONMENT` 负向守卫。

@@ -162,23 +162,26 @@ class StartupTimingTests(unittest.TestCase):
 
     def test_fast_splash_show_no_one_second_block(self):
         # Qt 6.11 的 QSplashScreen::event() 首显路径同步睡眠 1 秒；
-        # FastSplashScreen 覆写 event() 后应远低于该阈值。
+        # FastSplashScreen 覆写 event() 后应远低于该阈值，且必须真正画出 pixmap
+        # （3.12.8 前只覆写 event() 导致 paintEvent 不被调用，splash 呈黑框）。
         from PySide6.QtCore import QCoreApplication
-        from PySide6.QtGui import QPixmap
+        from PySide6.QtGui import QColor, QPixmap
         from PySide6.QtWidgets import QApplication
 
         app = QCoreApplication.instance() or QApplication([])
         import time
 
         pixmap = QPixmap(64, 32)
-        pixmap.fill()
+        pixmap.fill(QColor("#12ab34"))
         splash = main.FastSplashScreen(pixmap)
         start = time.perf_counter()
         splash.show()
         app.processEvents()
         elapsed_ms = (time.perf_counter() - start) * 1000
+        center = splash.grab().toImage().pixelColor(32, 16).name()
         splash.close()
         self.assertLess(elapsed_ms, 500, f"splash 首显耗时 {elapsed_ms:.0f}ms")
+        self.assertEqual(center, "#12ab34", "FastSplashScreen 未绘制 pixmap（黑框回归）")
 
 
 if __name__ == "__main__":

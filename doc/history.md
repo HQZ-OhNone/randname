@@ -12,6 +12,33 @@ WITHOUT ANY WARRANTY; see the GNU General Public License for more details.
 This file is appended per session: completed work, unresolved findings, and
 verification results.
 
+## 2026-12-20 / 3.12.9
+
+### 已完成 / Completed
+
+- 修复 3.12.6 引入的 splash 黑框回归：`FastSplashScreen` 覆写 `event()` 后继承的 `QSplashScreen.paintEvent` 不再被调度（实测 0 次调用），窗口只画背景。现同时覆写 `paintEvent()` 手动 `drawPixmap(self.rect(), self.pixmap())`。
+- 归因补记：当时仅验证计时未验证像素；XWayland 下 winId 抓屏对所有窗口恒黑（QLabel 对照亦黑），导致漏检。offscreen 未画时采样 #efefef、xcb 为背景主题色 #202326。
+- `test_fast_splash_show_no_one_second_block` 升级为计时+像素双断言（纯色 pixmap `grab()` 中心==填充色），反向验证旧实现会失败。
+- 三份 logic：§46 中被推翻的「显示不变」「仅计时断言」表述修正并指向 §49；新增 §49 完整记录。
+- Windows 启动器静态复审发现并修复严重缺陷：手工环境块把 `RANDNAME_READY_EVENT` 写在结束符之后导致子进程读不到、就绪通知失效（splash 滞留至主程序退出）；改为 `SetEnvironmentVariableW` + `CreateProcessW` 继承环境；另移除未用变量、加大路径缓冲、去掉 ole32.lib；测试加正/负向守卫。
+- 版本 3.12.9、manifest app_version 同步。
+
+### 发现但未解决 / Found but unresolved
+
+- PySide6 6.11.1「覆写 event() 导致 paintEvent 不被调度」的底层机制未深究（疑似 Shiboken 虚函数分发与 Qt 事件路径交互），以显式 paintEvent 规避并加防回归断言。
+- 建议升级 PySide6 后重跑本测试，确认上游是否修复 QSplashScreen 睡眠（若修复可移除 FastSplashScreen）。
+
+### 验证 / Verification
+
+- `script/test_config.py` 21 项通过（含强化后的双断言）；全量套件通过（见下）。
+- xcb 实测：show=23ms、`grab()` 中心 = PNG 中心色 dea0c8；offscreen 实测：show=5ms、同色。
+- 反向验证：仅覆写 event() 的旧实现 `grab()` 中心为 #efefef，断言可捕获。
+
+### English summary
+
+- Fixed the splash black-box regression introduced in 3.12.6: with only `event()` overridden, `QSplashScreen.paintEvent` was never dispatched, so the window painted just its background. `FastSplashScreen` now also overrides `paintEvent()` and draws the pixmap explicitly.
+- The timing test was upgraded to also assert rendered pixels (solid-color grab), verified to fail on the old implementation. Logic docs §46 corrected and §49 added. Version bumped to 3.12.9.
+
 ## 2026-12-20 / 3.12.8
 
 ### 已完成 / Completed

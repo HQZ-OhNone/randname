@@ -28,7 +28,7 @@
  *
  * 编译（VS 开发者命令提示符，MSVC）：
  *   cl /nologo /O2 /utf-8 /Fe:randname-launcher.exe script\launcher_win.c
- *      user32.lib gdi32.lib gdiplus.lib ole32.lib /link /SUBSYSTEM:WINDOWS
+ *      user32.lib gdi32.lib gdiplus.lib /link /SUBSYSTEM:WINDOWS
  */
 
 #include <windows.h>
@@ -47,8 +47,7 @@ using namespace Gdiplus;
 static Image *g_image = NULL; /* 启动图，加载失败为 NULL。 */
 static int g_img_w = 0;
 static int g_img_h = 0;
-static int g_ready = 0;        /* 主窗口已就绪（或子进程已退出）。 */
-static int g_child_exited = 0;
+static int g_ready = 0;        /* 主窗口已就绪（或用户关闭/超时）。 */
 static DWORD g_child_code = 0;
 
 /* 客户区全部绘制启动图（缩放到窗口尺寸）。 */
@@ -91,31 +90,14 @@ static LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     return DefWindowProcW(hwnd, msg, wp, lp);
 }
 
-/* 复制当前环境块并追加 key=value（供 CreateProcessW 使用）。 */
-static WCHAR *build_env_block(const WCHAR *key, const WCHAR *value)
+/* 当前进程环境写入/删除变量；NULL 值表示删除。 */
+static void set_launcher_env(const WCHAR *key, const WCHAR *value)
 {
-    WCHAR *base = GetEnvironmentStringsW();
-    if (base == NULL) {
-        return NULL;
+    if (value != NULL) {
+        SetEnvironmentVariableW(key, value);
+    } else {
+        SetEnvironmentVariableW(key, NULL);
     }
-    DWORD chars = 0;
-    WCHAR *p = base;
-    while (*p) {
-        chars += (DWORD)wcslen(p) + 1;
-        p += wcslen(p) + 1;
-    }
-    chars += 1; /* 末尾空串。 */
-    DWORD add = (DWORD)(wcslen(key) + 1 + wcslen(value) + 1);
-    WCHAR *block = (WCHAR *)LocalAlloc(LPTR, (chars + add + 1) * sizeof(WCHAR));
-    if (block != NULL) {
-        memcpy(block, base, chars * sizeof(WCHAR));
-        WCHAR *tail = block + chars;
-        wcscpy_s(tail, add, key);
-        wcscat_s(tail, add, L"=");
-        wcscat_s(tail, add, value);
-    }
-    FreeEnvironmentStringsW(base);
-    return block;
 }
 
 int WINAPI wWinMain(HINSTANCE hinst, HINSTANCE prev, LPWSTR cmdline, int show)
@@ -136,10 +118,10 @@ int WINAPI wWinMain(HINSTANCE hinst, HINSTANCE prev, LPWSTR cmdline, int show)
             break;
         }
     }
-    WCHAR app[MAX_PATH];
-    WCHAR splash[MAX_PATH];
-    swprintf_s(app, MAX_PATH, L"%s\\randname.exe", dir);
-    swprintf_s(splash, MAX_PATH, L"%s\\ui\\randname-start.png", dir);
+    WCHAR app[2 * MAX_PATH];
+    WCHAR splash[2 * MAX_PATH];
+    swprintf_s(app, 2 * MAX_PATH, L"%s\\randname.exe", dir);
+    swprintf_s(splash, 2 * MAX_PATH, L"%s\\ui\\randname-start.png", dir);
     if (GetFileAttributesW(app) == INVALID_FILE_ATTRIBUTES) {
         MessageBoxW(NULL, L"启动器旁未找到 randname.exe。", L"randname", MB_OK | MB_ICONERROR);
         return 1;
@@ -150,21 +132,19 @@ int WINAPI wWinMain(HINSTANCE hinst, HINSTANCE prev, LPWSTR cmdline, int show)
     swprintf_s(event_name, 64, L"Local\\randname-shown-%lu", GetCurrentProcessId());
     HANDLE event = CreateEventW(NULL, TRUE, FALSE, event_name);
 
-    /* 组装子进程环境并启动主程序。 */
-    WCHAR *env_block = NULL;
+    /* 通过进程环境继承传给子进程（CreateProcessW 传 NULL 环境即继承）。
+     * 注意：不能用手工拼接的环境块——曾把条目写在块结束符之后导致变量丢失。 */
     if (event != NULL) {
-        env_block = build_env_block(L"RANDNAME_READY_EVENT", event_name);
+        set_launcher_env(L"RANDNAME_READY_EVENT", event_name);
     }
     STARTUPINFOW si;
     PROCESS_INFORMATION pi;
     ZeroMemory(&si, sizeof(si));
     si.cb = sizeof(si);
     ZeroMemory(&pi, sizeof(pi));
-    BOOL ok = CreateProcessW(app, NULL, NULL, NULL, FALSE,
-                             env_block != NULL ? CREATE_UNICODE_ENVIRONMENT : 0,
-                             env_block, NULL, &si, &pi);
-    if (env_block != NULL) {
-        LocalFree(env_block);
+    BOOL ok = CreateProcessW(app, NULL, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi);
+    if (event != NULL) {
+        set_launcher_env(L"RANDNAME_READY_EVENT", NULL); /* 不污染本进程环境。 */
     }
     if (!ok) {
         MessageBoxW(NULL, L"无法启动 randname.exe。", L"randname", MB_OK | MB_ICONERROR);
@@ -222,7 +202,8 @@ int WINAPI wWinMain(HINSTANCE hinst, HINSTANCE prev, LPWSTR cmdline, int show)
         ULONGLONG used = GetTickCount64() - start;
         DWORD slice = used >= SPLASH_TIMEOUT_MS ? 0 : (DWORD)(SPLASH_TIMEOUT_MS - used);
         DWORD r = MsgWaitForMultipleObjects((DWORD)obj_count, objs, FALSE, slice, QS_ALLINPUT);
-        if (r == WAIT_TIMEOUT) {
+        if (r == WAIT_TIMEOUT || r == WAIT_FAILED) {
+            /* WAIT_FAILED 时若不管会空转占满 CPU；按超时处理直接关 splash。 */
             break;
         }
         if (r >= WAIT_OBJECT_0 && r < WAIT_OBJECT_0 + (DWORD)obj_count) {

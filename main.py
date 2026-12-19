@@ -2248,11 +2248,20 @@ class FastSplashScreen(QSplashScreen):
     同步睡眠整 1 秒（offscreen 与 xcb 平台一致，gdb 采样确认在
     event() 内部 nanosleep），导致 splash 出现前有明显停顿。
     覆写 event() 直接走 QWidget 分发即可消除；损失的仅是该类特有的
-    激活时隐藏鼠标指针与 message() 提示功能，不影响图片显示与 finish()。
+    激活时隐藏鼠标指针与 message() 提示功能。
+
+    注意（3.12.9 修复）：覆写 event() 后继承的 QSplashScreen.paintEvent
+    不再被调用（实测 paintEvent 触发 0 次），窗口只画背景呈黑框，必须在
+    此手动绘制 self.pixmap()。传入的 pixmap 已按配置缩放并绘制版本号。
     """
 
     def event(self, e):
         return QWidget.event(self, e)
+
+    def paintEvent(self, e):
+        painter = QPainter(self)
+        painter.drawPixmap(self.rect(), self.pixmap())
+        painter.end()
 
 
 def _notify_launcher_ready(environ=None) -> str:

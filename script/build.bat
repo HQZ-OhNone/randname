@@ -64,7 +64,7 @@ if errorlevel 1 (
     echo 未检测到 MSVC cl，跳过启动器编译。
     goto :launcher_done
 )
-cl /nologo /O2 /utf-8 /Fe:"%DIST_DIR%\randname-launcher.exe" script\launcher_win.c user32.lib gdi32.lib gdiplus.lib ole32.lib /link /SUBSYSTEM:WINDOWS
+cl /nologo /O2 /utf-8 /Fe:"%DIST_DIR%\randname-launcher.exe" script\launcher_win.c user32.lib gdi32.lib gdiplus.lib /link /SUBSYSTEM:WINDOWS
 if errorlevel 1 (
     echo WARN: 启动器编译失败，跳过（不影响主程序打包）。
     del /q "%DIST_DIR%\randname-launcher.exe" >nul 2>nul
