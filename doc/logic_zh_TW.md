@@ -76,7 +76,7 @@ WITHOUT ANY WARRANTY; see the GNU General Public License for more details.
 16. 模式：`[app].default_mode` > `Multi`；數量固定從 1 開始。
 17. 建立 `MainWindow`、套用主題；主視窗是否立即顯示取決於 `[splash].mode`。
 18. `[splash].mode = 1` 時先只顯示啟動畫面，剩餘時間到後才顯示主視窗並關閉啟動畫面；其他模式在主視窗就緒後立即顯示並關閉啟動畫面。
-19. 啟動分階段計時：`main()` 內於 entry/app/splash/precheck/libs/data/window/reveal 各里程碑記錄時刻，主視窗顯示後由 `_startup_summary()` 換算為相對 `_START_ANCHOR`（模組匯入起點）的毫秒字串，以一行 `action=startup_timing` 寫入 `doc/log.log`。此功能常開；重複啟動與必要檔缺失等提前退出路徑不記錄。
+19. 啟動分階段計時：`main()` 內於 entry/app 後記錄 pixmap_load、pixmap_scale、version_draw、splash_show、splash、precheck、libs、data、window、reveal 各點，主視窗顯示後由 `_startup_summary()` 換算為相對 `_START_ANCHOR`（模組匯入起點）的毫秒字串，以一行 `action=startup_timing` 寫入 `doc/log.log`。此功能常開；重複啟動與必要檔缺失等提前退出路徑不記錄。
 
 ## 4. 設定優先順序
 
@@ -739,3 +739,12 @@ time=2026-10-18 12:00:00 level=INFO action=Multi result=(...)
 - 根因：`XCreateImage` 以 `bitmap_pad=32` 宣告卻傳入 24 位緊湊 RGB 緩衝，Xlib 每像素讀 4 字節導致錯位；視窗正常映射但圖像內容從未正確寫入，使用者看到純白佔位背景。
 - 修復：解碼後把 RGB 展開為 32 位 XRGB（小端字節序 B,G,R,0），`bytes_per_line` 改為 `img_w * 4`，並用 `XDestroyImage` 歸還緩衝。實驗對照：修復前視窗中心取樣 `ffffff`，修復後為 PNG 實際中心色 `dea0c8`。
 - 回歸防護：`LauncherSourceTests.MARKERS_LINUX` 增加 `img_w * 4`、`xrgb` 標記；重新打包後需複測 splash 像素。
+
+## 46. 3.12.6 消除 QSplashScreen 首顯 1 秒阻塞
+
+- splash 塊細分打點：entry/app 後新增 pixmap_load、pixmap_scale、version_draw、splash_show 四個里程碑。
+- 歸因（gdb 棧採樣）：圖片載入+縮放+版本號繪製合計 <30ms；整 1 秒來自 `QSplashScreen::event()` 首次 Show 路徑內的同步 `nanosleep`（PySide6 6.11.1，offscreen 與 xcb 一致，每次首顯都會發生，非一次性初始化；移除事件過濾器、關閉 translucent/stack 屬性、子類空 paintEvent 均不消除）。
+- 修復：`FastSplashScreen(QSplashScreen)` 覆寫 `event()` 直接走 `QWidget.event`。本機實測 splash 出現耗時 1137ms→152ms，主視窗就緒 1200ms→229ms。
+- 代價：失去該類特有的啟動時隱藏滑鼠指針與 `message()` 提示（本專案未使用），顯示與 `finish()` 行為不變。
+- 設定建議（未改動）：`reveal` 剩餘 ~2000ms 為 `[splash] mode=1 + duration_ms=2000` 的刻意停留；欲更快可改 `duration_ms=800` 或 `mode=0`。
+- 防回歸：`test_config.py` 新增首顯耗時 <500ms 斷言。

@@ -12,6 +12,33 @@ WITHOUT ANY WARRANTY; see the GNU General Public License for more details.
 This file is appended per session: completed work, unresolved findings, and
 verification results.
 
+## 2026-12-20 / 3.12.6
+
+### 已完成 / Completed
+
+- splash 块细分打点：pixmap_load/pixmap_scale/version_draw/splash_show 四个新里程碑（`main.py`，mark 逻辑保留）。
+- 根因定位（gdb 栈采样）：Qt 6.11 `QSplashScreen::event()` 首次 Show 路径内含同步 `nanosleep` 整 1 秒；平台无关（offscreen/xcb 一致）、每次新建实例都会触发；此前已排除事件过滤器、WA_TranslucentBackground、WA_AlwaysStackOnTop、空 paintEvent、字体/主题/DBUS/输入法等因素。
+- 修复：新增 `FastSplashScreen(QSplashScreen)` 子类，覆写 `event()` 直接走 `QWidget.event`；`main()` 改用它。本机实测：splash 出现 1137ms→152ms，window 1200ms→229ms；reveal 剩余 ~2000ms 为 `[splash].duration_ms=2000` 刻意停留（配置可调，未改动）。
+- `script/test_config.py`：新增首显耗时 <500ms 防回归测试（文件顶部统一 offscreen）。
+- 同步三份 logic（§3 第 19 条里程碑列表、§46）、manifest、版本 3.12.6。
+
+### 发现但未解决 / Found but unresolved
+
+- 该 nanosleep 在 Qt 侧的确切语义未能读源码确认（网络不可达 code.qt.io/GitHub raw），仅以子类绕开；若升级 PySide6 后行为变化，防回归测试会报警。
+- 配置项 `duration_ms`/`mode` 是否默认调小待用户决定。
+
+### 验证 / Verification
+
+- offscreen 实测 `startup_timing`：`entry=117ms;…;splash_show=152ms;splash=152ms;…;window=229ms;reveal=2156ms`。
+- 隔离实验：xcb 平台原类 1005ms vs 覆写后 11ms。
+- `.venv/bin/python -m unittest discover -s script -p 'test_*.py'`：130 项通过。
+
+### English summary
+
+- Instrumented the splash block (pixmap_load/pixmap_scale/version_draw/splash_show) and traced the ~1s stall to a synchronous `nanosleep` inside `QSplashScreen::event()`'s first Show path in Qt 6.11 (platform-independent, reproduced on offscreen and xcb; gdb stack sampling).
+- Added `FastSplashScreen`, a subclass dispatching `event()` straight to `QWidget.event`: splash now appears in ~150ms (was ~1.1s) and the window is ready in ~230ms; the remaining ~2s until reveal is the configured `[splash] duration_ms=2000` hold.
+- New regression test asserts first-show under 500ms; full suite (130) passes. Docs updated; version bumped to 3.12.6.
+
 ## 2026-12-20 / 3.12.5
 
 ### 已完成 / Completed

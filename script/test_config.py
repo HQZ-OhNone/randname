@@ -17,7 +17,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 """基础配置辅助函数测试。"""
 
+import os
 import unittest
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import main
 
@@ -156,6 +159,26 @@ class StartupTimingTests(unittest.TestCase):
 
     def test_summary_empty(self):
         self.assertEqual(main._startup_summary(10.0, {}), "")
+
+    def test_fast_splash_show_no_one_second_block(self):
+        # Qt 6.11 的 QSplashScreen::event() 首显路径同步睡眠 1 秒；
+        # FastSplashScreen 覆写 event() 后应远低于该阈值。
+        from PySide6.QtCore import QCoreApplication
+        from PySide6.QtGui import QPixmap
+        from PySide6.QtWidgets import QApplication
+
+        app = QCoreApplication.instance() or QApplication([])
+        import time
+
+        pixmap = QPixmap(64, 32)
+        pixmap.fill()
+        splash = main.FastSplashScreen(pixmap)
+        start = time.perf_counter()
+        splash.show()
+        app.processEvents()
+        elapsed_ms = (time.perf_counter() - start) * 1000
+        splash.close()
+        self.assertLess(elapsed_ms, 500, f"splash 首显耗时 {elapsed_ms:.0f}ms")
 
 
 if __name__ == "__main__":

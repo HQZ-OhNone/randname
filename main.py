@@ -2241,6 +2241,20 @@ def _startup_summary(origin: float, marks: dict) -> str:
     return ";".join(parts)
 
 
+class FastSplashScreen(QSplashScreen):
+    """绕过 QSplashScreen::event() 专用路径的启动画面。
+
+    PySide6 6.11.1 实测：Qt 的 QSplashScreen::event() 在首次 Show 路径
+    同步睡眠整 1 秒（offscreen 与 xcb 平台一致，gdb 采样确认在
+    event() 内部 nanosleep），导致 splash 出现前有明显停顿。
+    覆写 event() 直接走 QWidget 分发即可消除；损失的仅是该类特有的
+    激活时隐藏鼠标指针与 message() 提示功能，不影响图片显示与 finish()。
+    """
+
+    def event(self, e):
+        return QWidget.event(self, e)
+
+
 def _notify_launcher_ready(environ=None) -> str:
     """通知独立启动器（原型）关闭 splash；无启动器环境时静默跳过。
 
@@ -2306,6 +2320,7 @@ def main():
     splash_timer = QElapsedTimer()
     splash_path = SPLASH_IMAGE_PATH
     splash_pixmap = QPixmap(str(splash_path))
+    _mark("pixmap_load")
     if splash_enabled and not splash_pixmap.isNull():
         splash_width, splash_height = _configured_size(
             splash_config, screen_width, screen_height, splash=True
@@ -2316,8 +2331,10 @@ def main():
             Qt.AspectRatioMode.KeepAspectRatio,
             Qt.TransformationMode.SmoothTransformation,
         )
+        _mark("pixmap_scale")
         splash_pixmap = _draw_splash_version(splash_pixmap)
-        splash = QSplashScreen(splash_pixmap)
+        _mark("version_draw")
+        splash = FastSplashScreen(splash_pixmap)
         splash.show()
         if geometry is not None:
             splash.move(
@@ -2325,6 +2342,7 @@ def main():
                 geometry.center().y() - splash.height() // 2,
             )
         app.processEvents()
+        _mark("splash_show")
         splash_timer.start()
         _mark("splash")
     elif splash_enabled:

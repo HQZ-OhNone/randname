@@ -92,7 +92,8 @@ of randname 3.12.1. Simplified Chinese: `logic_zh_CN.md`. Traditional Chinese:
     elapses, then the main window appears and the splash closes. Other modes
     show the window and close the splash as soon as the window is ready.
 19. Startup phase timing: `main()` records timestamps at the
-    entry/app/splash/precheck/libs/data/window/reveal milestones; once the
+    entry/app milestones plus pixmap_load, pixmap_scale, version_draw,
+    splash_show, splash, precheck, libs, data, window and reveal; once the
     window is shown, `_startup_summary()` converts them into milliseconds
     relative to `_START_ANCHOR` (module import start) and writes one
     `action=startup_timing` line to `doc/log.log`. Always enabled; early exits
@@ -956,3 +957,23 @@ Main changes in the 3.8.x series:
   PNG's real center color `dea0c8` after.
 - Regression guard: `LauncherSourceTests.MARKERS_LINUX` now includes
   `img_w * 4` and `xrgb`; packaged builds must re-verify splash pixels.
+
+## 46. 3.12.6 Removing the 1-second QSplashScreen first-show block
+
+- Finer splash milestones: pixmap_load, pixmap_scale, version_draw and
+  splash_show were added after entry/app.
+- Attribution (gdb stack sampling): image load + scale + version drawing total
+  under 30ms; the whole second comes from a synchronous `nanosleep` inside
+  `QSplashScreen::event()` on its first Show path (PySide6 6.11.1, identical on
+  offscreen and xcb, re-occurring for every fresh instance; not removed by
+  dropping the event filter, translucent/stack attributes, or an empty
+  paintEvent override).
+- Fix: `FastSplashScreen(QSplashScreen)` overrides `event()` to dispatch
+  straight through `QWidget.event`. Local measurement: splash appears in
+  152ms (was 1137ms) and the window is ready in 229ms (was 1200ms).
+- Cost: the class-specific blank-cursor-on-activate and unused `message()`
+  feature are dropped; display and `finish()` behavior are unchanged.
+- Configuration note (unchanged): the remaining ~2000ms before reveal is the
+  deliberate `[splash] mode=1 + duration_ms=2000` hold; set
+  `duration_ms=800` or `mode=0` to shorten it.
+- Regression guard: `test_config.py` asserts first-show under 500ms.
