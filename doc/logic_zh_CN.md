@@ -496,7 +496,7 @@ time=2026-10-18 12:00:00 level=INFO action=Multi result=(...)
 
 ## 20. 版本
 
-当前版本：**3.13.0**。
+当前版本：**3.13.1**。
 
 3.8.x 主要变化：
 
@@ -785,3 +785,8 @@ time=2026-10-18 12:00:00 level=INFO action=Multi result=(...)
 - 本版汇总 3.12.1–3.12.9 全部变更：Linux AppImage 打包、启动分阶段计时日志、主窗口左下角模式切换按钮栏、双端独立 splash 启动器（实验性，默认入口不变）、进程内 splash 首显提速与黑框修复、启动器双重 splash 抑制与 X11/XWayland 回退、Windows 启动器环境块修复。
 - 独立启动器方案：Linux 为 X11 override-redirect + libpng（Wayland 桌面经 XWayland），Windows 为 Win32+GDI+；原生 Wayland 尝试因多窗级联/定位限制于 3.12.8 放弃。
 - 已知边界：启动器显示原始 PNG（无 Python 绘制版本号）；Windows 启动器需在 CI/真机验证杀软行为；`[splash].duration_ms` 刻意停留仍计入 reveal。
+
+## 51. 3.13.1 Windows 构建脚本修复
+
+- v3.13.0 的 Windows 产物缺少 `randname-launcher.exe`：CI 日志显示 build.bat 在 Nuitka 成功后即结束，连尾部 `echo 構建完成` 都未执行。根因判定为批处理文件纯 LF 行尾叠加括号块/标签新写法导致 cmd 提前终止（旧版纯 LF 但尾部仅简单单行语法，故历史构建无恙）。
+- 修复：`script/build.bat` 全文转为 CRLF；启动器段重写为单行 `if`+`goto` 风格（`:launcher_no_msvc`/`:launcher_fail`/`:launcher_done`），不再使用括号块。Windows 启动器编译结果需下一次 CI 日志确认。

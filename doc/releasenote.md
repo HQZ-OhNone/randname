@@ -8,6 +8,18 @@
 3. 每个版本使用「中文 / English」两段，内容来自 doc/history.md 与 git 记录。
 -->
 
+## v3.13.1 — 2026-12-20
+
+### 中文
+
+- 修复 v3.13.0 Windows 打包脚本：批处理纯 LF 行尾与括号块新写法冲突导致启动器段未执行，现改 CRLF 并简化为单行 if/goto。Windows 包重新附带 `randname-launcher.exe`。
+- 版本更新为 3.13.1。
+
+### English
+
+- Fixed the v3.13.0 Windows build script: pure-LF line endings combined with the new parenthesized-block syntax made cmd skip the launcher section. Now CRLF with single-line if/goto, so the Windows package again ships `randname-launcher.exe`.
+- Version bumped to 3.13.1.
+
 ## v3.13.0 — 2026-12-20
 
 ### 中文

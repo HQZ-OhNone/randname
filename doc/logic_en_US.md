@@ -583,7 +583,7 @@ Run: `QT_QPA_PLATFORM=offscreen python -m unittest discover -s script -p 'test_*
 
 ## 20. Version
 
-Current version: **3.13.0**.
+Current version: **3.13.1**.
 
 Main changes in the 3.8.x series:
 
@@ -1096,3 +1096,16 @@ Main changes in the 3.8.x series:
   text; the Windows launcher still needs CI/on-device verification including
   antivirus behavior; the intentional `[splash].duration_ms` hold still counts
   toward the reveal timestamp.
+
+## 51. 3.13.1 Windows build script fix
+
+- The v3.13.0 Windows package lacked `randname-launcher.exe`: CI logs show
+  build.bat stopped right after Nuitka succeeded, not even reaching the final
+  `echo` line. Root cause assessment: the batch file used pure LF endings, and
+  the newly introduced parenthesized blocks with labels made cmd terminate the
+  script early (the old pure-LF file survived only because its tail used simple
+  single-line commands).
+- Fix: `script/build.bat` converted to CRLF throughout; the launcher section
+  rewritten in single-line `if`+`goto` style (`:launcher_no_msvc` /
+  `:launcher_fail` / `:launcher_done`) without parenthesized blocks. Whether
+  the Windows launcher actually compiles must be confirmed in the next CI run.

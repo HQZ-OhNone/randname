@@ -12,6 +12,29 @@ WITHOUT ANY WARRANTY; see the GNU General Public License for more details.
 This file is appended per session: completed work, unresolved findings, and
 verification results.
 
+## 2026-12-20 / 3.13.1
+
+### 已完成 / Completed
+
+- 发布 v3.13.0 后核验产物发现：Windows 7z 中缺少 `randname-launcher.exe`，且 CI 日志显示 build.bat 在 Nuitka 成功后无任何输出（连原有尾部 `echo` 都未执行）。
+- 判定根因：build.bat 历史上是纯 LF 行尾（旧版尾部仅简单单行语句所以无事），3.12.4 引入的括号块+`:label` 写法在纯 LF 下导致 cmd 提前终止脚本。
+- 修复：`script/build.bat` 全文转 CRLF；启动器段重写为无括号块的单行 `if`/`goto` 结构；文件类型确认 `DOS batch file ... with CRLF line terminators`。
+- 版本 3.13.1，README/三份 logic §20 与 §51、manifest 同步。
+
+### 发现但未解决 / Found but unresolved
+
+- 修复后的启动器编译效果需本次 CI 实际验证（日志应出现 `启动器已编译：...randname-launcher.exe`，且 7z 内含该文件）。
+- `script/last-history-reader.sh` 等其余脚本不受影响；build.sh 为 bash 无行尾问题。
+
+### 验证 / Verification
+
+- 全量单测 132 项通过（无代码行为变化）。
+- build.bat 结构复核：括号块已清零，标签唯一。
+
+### English summary
+
+- Post-release audit found the v3.13.0 Windows package missing `randname-launcher.exe`; CI logs showed build.bat silently ending after Nuitka. Root cause: the batch file had pure LF endings, and the new parenthesized-block/label syntax made cmd abort early. Fixed by converting build.bat to CRLF and rewriting the launcher section with single-line if/goto. Version 3.13.1; to be confirmed by the next CI run.
+
 ## 2026-12-20 / 3.13.0（发布）
 
 ### 已完成 / Completed

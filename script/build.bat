@@ -60,17 +60,17 @@ set DIST_DIR=build\randname.dist
 if not exist "%DIST_DIR%" set DIST_DIR=build\main.dist
 if not exist "%DIST_DIR%" goto :launcher_done
 where cl >nul 2>nul
-if errorlevel 1 (
-    echo 未检测到 MSVC cl，跳过启动器编译。
-    goto :launcher_done
-)
+if errorlevel 1 goto :launcher_no_msvc
 cl /nologo /O2 /utf-8 /Fe:"%DIST_DIR%\randname-launcher.exe" script\launcher_win.c user32.lib gdi32.lib gdiplus.lib /link /SUBSYSTEM:WINDOWS
-if errorlevel 1 (
-    echo WARN: 启动器编译失败，跳过（不影响主程序打包）。
-    del /q "%DIST_DIR%\randname-launcher.exe" >nul 2>nul
-) else (
-    echo 启动器已编译：%DIST_DIR%\randname-launcher.exe
-)
+if errorlevel 1 goto :launcher_fail
+echo 启动器已编译：%DIST_DIR%\randname-launcher.exe
+goto :launcher_done
+:launcher_no_msvc
+echo 未检测到 MSVC cl，跳过启动器编译。
+goto :launcher_done
+:launcher_fail
+echo WARN: 启动器编译失败，跳过（不影响主程序打包）。
+if exist "%DIST_DIR%\randname-launcher.exe" del /q "%DIST_DIR%\randname-launcher.exe"
 :launcher_done
 
 echo 構建完成，輸出目錄：build\
