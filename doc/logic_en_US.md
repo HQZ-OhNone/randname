@@ -977,3 +977,40 @@ Main changes in the 3.8.x series:
   deliberate `[splash] mode=1 + duration_ms=2000` hold; set
   `duration_ms=800` or `mode=0` to shorten it.
 - Regression guard: `test_config.py` asserts first-show under 500ms.
+
+## 47. 3.12.7 Native Wayland support for the Linux launcher
+
+- Motivation: on pure Wayland sessions (KDE/GNOME) the X11 path relies on
+  XWayland, and override-redirect windows are invisible on some compositors;
+  the launcher now prefers native Wayland.
+- Protocol source: the freedesktop wayland-protocols 1.44 `xdg-shell.xml` is
+  vendored to `script/wayland/` (1415 lines, upstream copyright header kept
+  verbatim);
+  `wayland-scanner` generates the client bindings at build time, so no system
+  wayland-protocols package is required.
+- Implementation (`#ifdef HAVE_WAYLAND`): registry binds compositor(v3)/
+  shm(v1)/xdg_wm_base(v1)/output(v2); a fullscreen ARGB8888 buffer is built in
+  a `memfd_create` + mmap (black background; the PNG converted to the ARGB
+  little-endian memory order **B,G,R,A** — writing R,G,B,A first swapped the
+  red/blue channels, fixed and verified by instrumented sampling
+  center=ffdea0c8; power-of-two integer downsampling when larger than the
+  output); xdg ping→pong, toplevel close→exit; the main loop is
+  poll(wl fd + ready pipe) + waitpid + 60s timeout.
+- Key pitfalls (all fixed): explicit `wl_display_flush` after create/commit or
+  the first configure never arrives; the compositor must be bound at v3
+  (set_buffer_scale is a v3 request); attaching a buffer before the first
+  configure is a protocol error — commit empty first, then after configure do
+  ack + set_fullscreen + set_buffer_scale + attach + commit; if
+  `wl_display_get_error` is set after the configure wait loop the launcher
+  falls back to X11.
+- Selection order: `WAYLAND_DISPLAY` present → Wayland (falls back to X11 on
+  failure) → X11 failure → display-less forwarder; `RANDNAME_FORCE_X11=1`
+  forces X11 for comparison.
+- Build integration: `script/build.sh` adds `-DHAVE_WAYLAND` only when
+  `wayland-scanner` and `pkg-config wayland-client` are available, otherwise
+  X11 only; CI Linux gains `libwayland-dev`.
+- Verification: instrumented pixel sampling plus full regressions (ready-signal
+  blocking, fast-exit code propagation, no-display fallback, forced X11, and
+  the exact build.sh command chain) all pass; `test_launcher_signal.py` adds
+  xdg-shell.xml assertions and Wayland markers (131 tests). Real on-screen
+  Wayland display is left for user field testing.

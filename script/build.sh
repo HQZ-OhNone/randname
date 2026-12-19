@@ -71,7 +71,18 @@ else
 fi
 
 if command -v gcc >/dev/null 2>&1 && pkg-config --exists x11 libpng; then
-  if gcc -O2 -o "$DIST_DIR/randname-launcher" script/launcher_linux.c $(pkg-config --cflags --libs x11 libpng); then
+  LAUNCHER_EXTRA=()
+  # 偵測到 wayland-scanner 與 wayland-client 時啟用原生 Wayland（失敗回退 X11）。
+  if command -v wayland-scanner >/dev/null 2>&1 && pkg-config --exists wayland-client; then
+    mkdir -p build/wayland
+    wayland-scanner private-code script/wayland/xdg-shell.xml build/wayland/xdg-shell.c
+    wayland-scanner client-header script/wayland/xdg-shell.xml build/wayland/xdg-shell.h
+    LAUNCHER_EXTRA=(-DHAVE_WAYLAND -Ibuild/wayland build/wayland/xdg-shell.c $(pkg-config --cflags --libs wayland-client))
+    echo "啟動器 Wayland 支援已啟用"
+  else
+    echo "未偵測到 wayland-scanner/wayland-client，啟動器僅支援 X11。"
+  fi
+  if gcc -O2 -o "$DIST_DIR/randname-launcher" script/launcher_linux.c "${LAUNCHER_EXTRA[@]}" $(pkg-config --cflags --libs x11 libpng); then
     echo "啟動器已編譯：$DIST_DIR/randname-launcher"
   else
     echo "WARN: 啟動器編譯失敗，跳過（不影響主程序打包）。" >&2

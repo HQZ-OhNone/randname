@@ -72,9 +72,22 @@ class LauncherSourceTests(unittest.TestCase):
         "XSync",
         "waitpid",
         # 白屏回归防护：XCreateImage 必须用 32 位展开缓冲（bpl=w*4）。
-        "img_w * 4",
+        "xrgb_w * 4",
         "xrgb",
+        # Wayland 原型防护：条件编译、xdg 协议、显式 flush 与 ARGB 字节序。
+        "HAVE_WAYLAND",
+        "xdg_wm_base",
+        "wl_display_flush",
+        "dst[x * 4 + 0] = p[2]",
     ]
+
+    def test_xdg_protocol_vendored(self):
+        # vendor 的 xdg-shell 协议 XML 必须存在且含核心接口名。
+        path = ROOT / "script" / "wayland" / "xdg-shell.xml"
+        self.assertTrue(path.is_file(), "缺少 script/wayland/xdg-shell.xml")
+        text = path.read_text(encoding="utf-8")
+        for marker in ("xdg_wm_base", "xdg_surface", "configure"):
+            self.assertIn(marker, text)
 
     def _read(self, name):
         path = ROOT / "script" / name

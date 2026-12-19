@@ -12,6 +12,34 @@ WITHOUT ANY WARRANTY; see the GNU General Public License for more details.
 This file is appended per session: completed work, unresolved findings, and
 verification results.
 
+## 2026-12-20 / 3.12.7
+
+### 已完成 / Completed
+
+- `script/launcher_linux.c` 增加原生 Wayland 支持（`#ifdef HAVE_WAYLAND`）：xdg-shell 全屏 toplevel + memfd ARGB8888 缓冲贴图；三层路径 Wayland→X11→无显示转发；`RANDNAME_FORCE_X11=1` 强制 X11 对照。
+- vendor freedesktop wayland-protocols 1.44 `xdg-shell.xml` 至 `script/wayland/`（上游版权头原样保留），构建时 `wayland-scanner` 生成绑定，无系统 wayland-protocols 依赖。
+- 调试闭环（三个叠加根因）：create/commit 后缺 `wl_display_flush` 收不到 configure；compositor 需 bind v3；首次 configure 前 attach 为协议错误（改空 commit 先触发 configure）。另修复 Wayland 贴图 R/B 通道互换（ARGB8888 小端内存序应为 B,G,R,A）。
+- `script/build.sh` 检测 wayland-scanner+wayland-client 才启用 HAVE_WAYLAND 编译，否则仅 X11；CI Linux apt 新增 `libwayland-dev`。
+- `script/test_launcher_signal.py` 新增 xdg-shell.xml 断言与 Wayland markers（`HAVE_WAYLAND`/`xdg_wm_base`/`wl_display_flush`/`dst[x * 4 + 0] = p[2]`），`img_w * 4` marker 更新为 `xrgb_w * 4`。
+- 同步 version 3.12.7、manifest、三份 logic §47、history；131 测试全过。
+
+### 发现但未解决 / Found but unresolved
+
+- Wayland 屏上真实显示待用户复测（本机无 grim/slurp，已用插桩采样验证缓冲像素 center=ffdea0c8 corner=黑底）。
+- Wayland 模式当前为全屏黑底+居中图（与 X11 模式按配置尺寸弹窗不同），如用户反馈突兀可改为按 config 尺寸。
+
+### 验证 / Verification
+
+- 全量回归：Wayland 原生（就绪后阻塞等待子进程）、子进程快退 rc=11 透传、无 DISPLAY/WAYLAND 降级、RANDNAME_FORCE_X11 窗口可见、build.sh 同款命令链 rc=7，全部通过。
+- `gcc -O2 -Wall -Wextra -DHAVE_WAYLAND` 零警告；`bash -n script/build.sh` 通过；manifest JSON 解析通过。
+- `.venv/bin/python -m unittest discover -s script -p 'test_*.py'`：131 项通过。
+
+### English summary
+
+- Added native Wayland support to the Linux splash launcher (xdg-shell fullscreen toplevel with a memfd ARGB8888 buffer; Wayland→X11→headless fallback chain; `RANDNAME_FORCE_X11=1` escape hatch), vendoring `xdg-shell.xml` (protocol 1.44) under `script/wayland/` with scanner-based generation in `script/build.sh` (gated on tool availability; CI gains `libwayland-dev`).
+- Fixed three stacked protocol bugs found by instrumentation (missing `wl_display_flush` after commits, compositor bound at v1 instead of v3, buffer attached before the first configure) plus an ARGB B,G,R byte-order swap.
+- 2 new/updated launcher test areas; full suite 131 pass; version bumped to 3.12.7. On-screen Wayland rendering awaits user field testing (pixel sampling verified in-buffer output locally).
+
 ## 2026-12-20 / 3.12.6
 
 ### 已完成 / Completed

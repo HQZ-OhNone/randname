@@ -750,3 +750,13 @@ time=2026-10-18 12:00:00 level=INFO action=Multi result=(...)
 - 代价：失去该类特有的激活时隐藏鼠标指针与 `message()` 提示（本项目未使用），显示与 `finish()` 行为不变。
 - 配置建议（未改动）：`reveal` 剩余 ~2000ms 为 `[splash] mode=1 + duration_ms=2000` 的刻意停留；欲更快可改 `duration_ms=800` 或 `mode=0`。
 - 防回归：`test_config.py` 新增首显耗时 <500ms 断言。
+
+## 47. 3.12.7 Linux 启动器 Wayland 原生支持
+
+- 动机：KDE/GNOME 等纯 Wayland 会话下 X11 路径依赖 XWayland，且 override-redirect 窗口在部分合成器上不可见；启动器优先走原生 Wayland。
+- 协议来源：vendor freedesktop wayland-protocols 1.44 的 `xdg-shell.xml` 到 `script/wayland/`（1415 行，上游版权头原样保留），构建时由 `wayland-scanner` 生成 client-header/private-code，不依赖系统 wayland-protocols 包。
+- 实现（`#ifdef HAVE_WAYLAND`）：registry 绑定 compositor(v3)/shm(v1)/xdg_wm_base(v1)/output(v2)；`memfd_create`+mmap 全屏 ARGB8888 缓冲，黑底、PNG 按 ARGB 小端内存序 **B,G,R,A** 转换（曾因按 R,G,B,A 写入导致 R/B 互换，插桩采样 center=ffdea0c8 验证修正）、图大于输出时 2 的幂整数缩小采样居中；xdg ping→pong、toplevel close→退出；主循环 poll(wl fd+ready pipe)+waitpid+60s 超时。
+- 关键坑（均已修）：create/commit 后必须显式 `wl_display_flush`，否则收不到首个 configure；compositor 必须 bind v3（set_buffer_scale 是 v3 请求）；首次 configure 前 attach 缓冲是协议错误，须先空 commit 触发 configure，再 ack+set_fullscreen+set_buffer_scale+attach+commit；configure 等待循环后 `wl_display_get_error` 非 0 则回退 X11。
+- 选择顺序：`WAYLAND_DISPLAY` 存在→Wayland（失败回退 X11）→ X11 失败→无显示降级转发；`RANDNAME_FORCE_X11=1` 强制 X11 对照。
+- 构建集成：`script/build.sh` 检测 `wayland-scanner`+`pkg-config wayland-client` 才带 `-DHAVE_WAYLAND` 编译，缺则仅 X11；CI Linux apt 新增 `libwayland-dev`。
+- 验证：插桩采样 + 全量回归（就绪阻塞、快退透传 rc、无显示降级、X11 强制对照、build.sh 同款命令链）全部通过；`test_launcher_signal.py` 新增 xdg-shell.xml 断言与 Wayland markers（131 项）。Wayland 屏上真实显示由用户复测确认。
