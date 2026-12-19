@@ -39,6 +39,7 @@
 #include <fcntl.h>
 #include <sys/wait.h>
 #include <X11/Xlib.h>
+#include <X11/Xutil.h>
 
 #define SPLASH_TIMEOUT_MS 60000
 
@@ -206,11 +207,28 @@ int main(int argc, char **argv)
     XStoreName(dpy, win, "randname");
 
     /* 深度不是 24 或图像解码失败时不贴图，仅显示纯色窗口占位。 */
+    /* Xlib 按 bitmap_pad=32 每像素读 4 字节，24 位紧凑数据必须展开为
+     * 32 位 XRGB（小端字节序 B,G,R,0），否则转换错位导致白屏。 */
     XImage *image = NULL;
     if (pixels != NULL && depth == 24) {
-        image = XCreateImage(dpy, visual, (unsigned int)depth, ZPixmap, 0,
-                             (char *)pixels, (unsigned int)img_w, (unsigned int)img_h,
-                             32, img_w * 3);
+        size_t px = (size_t)img_w * (size_t)img_h;
+        unsigned char *xrgb = malloc(px * 4);
+        if (xrgb != NULL) {
+            for (size_t i = 0; i < px; i++) {
+                xrgb[i * 4 + 0] = pixels[i * 3 + 2];
+                xrgb[i * 4 + 1] = pixels[i * 3 + 1];
+                xrgb[i * 4 + 2] = pixels[i * 3 + 0];
+                xrgb[i * 4 + 3] = 0;
+            }
+            free(pixels);
+            pixels = NULL;
+            image = XCreateImage(dpy, visual, (unsigned int)depth, ZPixmap, 0,
+                                 (char *)xrgb, (unsigned int)img_w, (unsigned int)img_h,
+                                 32, img_w * 4);
+            if (image == NULL) {
+                free(xrgb);
+            }
+        }
     }
 
     XMapRaised(dpy, win);
@@ -262,9 +280,11 @@ int main(int argc, char **argv)
     /* 先关闭 splash：收到就绪信号后立即销毁窗口，不让启动图拖到子进程退出。 */
     XDestroyWindow(dpy, win);
     XCloseDisplay(dpy);
-    if (image == NULL) {
-        free(pixels);
+    if (image != NULL) {
+        /* XDestroyImage 同时释放其持有的 xrgb 缓冲。 */
+        XDestroyImage(image);
     }
+    free(pixels);
     if (pipe_ready) {
         close(fds[0]);
     }

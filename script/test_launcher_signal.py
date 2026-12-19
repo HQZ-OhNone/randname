@@ -71,6 +71,9 @@ class LauncherSourceTests(unittest.TestCase):
         "override_redirect",
         "XSync",
         "waitpid",
+        # 白屏回归防护：XCreateImage 必须用 32 位展开缓冲（bpl=w*4）。
+        "img_w * 4",
+        "xrgb",
     ]
 
     def _read(self, name):

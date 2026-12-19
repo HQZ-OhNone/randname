@@ -733,3 +733,9 @@ time=2026-10-18 12:00:00 level=INFO action=Multi result=(...)
 - 建置整合：`script/build.sh` 將 dist 目錄定位前移並追加 gcc 編譯（缺 gcc/x11/libpng 時跳過）；`script/build.bat` 偵測 `cl` 後編譯；CI Linux 相依新增 `libx11-dev`、`libpng-dev`，Windows 新增 `ilammy/msvc-dev-cmd` 步驟。
 - 預設入口不變（AppRun/desktop/發布說明仍指向主程式），啟動器僅隨包分發；已知差異：啟動器顯示原始 PNG，無 Python 繪製版號。
 - 測試：`script/test_launcher_signal.py`（6 項）；Linux 原型本機編譯並通過 XWayland 實測（映射、就緒關閉、結束碼透傳、無 DISPLAY 降級、真實主程式端到端）；Windows 原型僅源碼契約測試，待 CI 編譯與真機驗證。
+
+## 45. 3.12.5 Linux 啟動器白屏修復
+
+- 根因：`XCreateImage` 以 `bitmap_pad=32` 宣告卻傳入 24 位緊湊 RGB 緩衝，Xlib 每像素讀 4 字節導致錯位；視窗正常映射但圖像內容從未正確寫入，使用者看到純白佔位背景。
+- 修復：解碼後把 RGB 展開為 32 位 XRGB（小端字節序 B,G,R,0），`bytes_per_line` 改為 `img_w * 4`，並用 `XDestroyImage` 歸還緩衝。實驗對照：修復前視窗中心取樣 `ffffff`，修復後為 PNG 實際中心色 `dea0c8`。
+- 回歸防護：`LauncherSourceTests.MARKERS_LINUX` 增加 `img_w * 4`、`xrgb` 標記；重新打包後需複測 splash 像素。

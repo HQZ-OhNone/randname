@@ -943,3 +943,16 @@ Main changes in the 3.8.x series:
   exit-code propagation, no-DISPLAY fallback, real end-to-end app); the
   Windows prototype has source-contract tests only and awaits CI compilation
   and field verification.
+
+## 45. 3.12.5 Linux launcher blank-splash fix
+
+- Root cause: `XCreateImage` declared `bitmap_pad=32` but received the 24-bit
+  packed RGB buffer, so Xlib read 4 bytes per pixel and garbled the blit; the
+  window mapped fine but no image content was ever written, leaving the white
+  placeholder background.
+- Fix: expand decoded RGB into a 32-bit XRGB buffer (little-endian B,G,R,0),
+  set `bytes_per_line` to `img_w * 4`, and release it via `XDestroyImage`.
+  Measured contrast: window center sampled `ffffff` before the fix versus the
+  PNG's real center color `dea0c8` after.
+- Regression guard: `LauncherSourceTests.MARKERS_LINUX` now includes
+  `img_w * 4` and `xrgb`; packaged builds must re-verify splash pixels.

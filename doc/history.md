@@ -12,6 +12,29 @@ WITHOUT ANY WARRANTY; see the GNU General Public License for more details.
 This file is appended per session: completed work, unresolved findings, and
 verification results.
 
+## 2026-12-20 / 3.12.5
+
+### 已完成 / Completed
+
+- 修复用户实测发现的 Linux 启动器白屏缺陷：`XCreateImage` 以 `bitmap_pad=32` 传入 24 位紧凑 RGB 导致 Xlib 错位读取，图像从未写入窗口。改为展开 32 位 XRGB（B,G,R,0）+ `bytes_per_line=img_w*4`，补 `XDestroyImage` 释放。
+- 归因实验：红/绿块对照试验证明 24 位紧凑路径段错误、32 位路径正常；修复后 probe 采样窗口中心 = PNG 中心色 `dea0c8`（修复前 `ffffff`）。
+- `test_launcher_signal.py` 增加白屏防回归标记（`img_w * 4`、`xrgb`）。
+- 同步三份 logic 文档 §45、版本 3.12.5。
+
+### 发现但未解决 / Found but unresolved
+
+- 初版验证只查窗口存在、未采样像素，教训：图形类改动必须做像素级验证。
+- 待办：splash 块细分打点（3.12.6）与原生 Wayland 后端（3.12.7）。
+
+### 验证 / Verification
+
+- `gcc -O2 -Wall -Wextra` 零警告；XWayland 实测像素正确、就绪关闭时序不变（t=1.0s 可见 / t=2.2s 已关）、退出码透传 rc=7、无 DISPLAY 降级正常。
+- 全量单测通过（129 项）。
+
+### English summary
+
+- Fixed the blank-splash bug found by user testing: the Linux launcher passed a 24-bit packed RGB buffer to `XCreateImage` with `bitmap_pad=32`, so Xlib misread pixels and nothing was drawn. Now expands to 32-bit XRGB (`bytes_per_line = img_w * 4`) and releases via `XDestroyImage`; window center now samples the PNG's real color. Added regression markers to the launcher tests. Version 3.12.5.
+
 ## 2026-12-19 / 3.12.4
 
 ### 已完成 / Completed
