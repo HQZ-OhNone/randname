@@ -142,5 +142,21 @@ class ConfigHelperTests(unittest.TestCase):
         self.assertEqual(main._clamp_quantity(3, 0), 1)
 
 
+class StartupTimingTests(unittest.TestCase):
+    def test_summary_order_and_values(self):
+        marks = {"entry": 10.0, "app": 10.25, "reveal": 11.5}
+        self.assertEqual(
+            main._startup_summary(10.0, marks),
+            "entry=0ms;app=250ms;reveal=1500ms",
+        )
+
+    def test_summary_clamps_negative(self):
+        # 计时点早于基准时按 0 处理，不产生负数。
+        self.assertEqual(main._startup_summary(10.0, {"entry": 9.0}), "entry=0ms")
+
+    def test_summary_empty(self):
+        self.assertEqual(main._startup_summary(10.0, {}), "")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -7,7 +7,7 @@
     "license": "GPL-3.0-or-later",
     "entrypoint": "main.py",
     "version_file": "lib/version.py",
-    "app_version": "3.12.1",
+    "app_version": "3.12.2",
     "python": "3.12.10",
     "gui": "PySide6 6.11.1 (Qt 6)",
     "build_tool": "Nuitka 4.1.3",
@@ -155,7 +155,7 @@
     {
       "path": "script/test_config.py",
       "language": "python",
-      "purpose": "Unit tests for configuration helpers, mode aliases, splash timing, and window sizing in main.py.",
+      "purpose": "Unit tests for configuration helpers, mode aliases, splash timing, startup timing, and window sizing in main.py.",
       "invocation": ".venv/bin/python -m unittest discover -s script -p 'test_*.py'",
       "args": [],
       "reads": [
@@ -338,7 +338,7 @@
   "modules": [
     {
       "path": "main.py",
-      "purpose": "Application entrypoint: startup checks, config loading, main window, mode switching, menus, memory import/export, splash, and status bar.",
+      "purpose": "Application entrypoint: startup checks, config loading, main window, mode switching, menus, memory import/export, splash, startup phase timing, and status bar.",
       "provides": [
         "MainWindow",
         "config helpers",

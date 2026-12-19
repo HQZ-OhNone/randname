@@ -12,6 +12,29 @@ WITHOUT ANY WARRANTY; see the GNU General Public License for more details.
 This file is appended per session: completed work, unresolved findings, and
 verification results.
 
+## 2026-12-19 / 3.12.2
+
+### 已完成 / Completed
+
+- `main.py` 新增启动分阶段计时：模块顶部记录 `_START_ANCHOR`，`main()` 内在 entry/app/splash/precheck/libs/data/window/reveal 里程碑打点，主窗口显示后输出一行 `action=startup_timing` 结构化日志（常开，便于在无环境变量条件的设备上直接读 `doc/log.log`）。
+- `script/test_config.py` 新增 `StartupTimingTests`（3 项）：`_startup_summary()` 的顺序、负值钳制与空输入。
+- 同步更新三份 `logic` 文档与 `doc/project-manifest.json`；版本更新为 3.12.2。
+
+### 发现但未解决 / Found but unresolved
+
+- splash 前的 Python/Qt 导入耗时（本机 ~130ms，老设备预计数倍）无法在同进程内消除，需依赖本次会话后续的原生启动器原型（3.12.4）。
+- 4 个模式页面启动即全量创建的懒加载方案暂缓，等积累实测数据后再评估。
+
+### 验证 / Verification
+
+- offscreen 冒烟运行成功，`doc/log.log` 出现 `startup_timing` 行（entry=129ms…reveal=3170ms，差值主要为配置的启动画面停留时长）。
+- `.venv/bin/python -m unittest discover -s script -p 'test_*.py'`：116 项通过。
+
+### English summary
+
+- Added startup phase timing to `main.py`: an anchor timestamp at module import plus milestones (entry/app/splash/precheck/libs/data/window/reveal), logged as a single `action=startup_timing` line after the window is revealed. Always enabled for field diagnostics.
+- Added 3 unit tests for `_startup_summary()` ordering, negative clamping and empty input; all 116 tests pass. Docs and manifest updated; version bumped to 3.12.2.
+
 ## 2026-12-12 / 3.12.1
 
 ### 已完成 / Completed

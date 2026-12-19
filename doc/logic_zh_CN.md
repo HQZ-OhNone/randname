@@ -75,6 +75,7 @@ WITHOUT ANY WARRANTY; see the GNU General Public License for more details.
 16. 模式：`config.toml` 的 `app.default_mode` > `Multi`；数量固定从 1 开始。
 17. 创建 `MainWindow`，应用主题；主窗口是否立即显示取决于 `[splash].mode`。
 18. `[splash].mode = 1` 时先只显示启动画面，剩余时间到后才显示主窗口并关闭启动画面；其他模式在主窗口准备好后立即显示并关闭启动画面。
+19. 启动分阶段计时：`main()` 内在 entry/app/splash/precheck/libs/data/window/reveal 各里程碑记录时刻，主窗口显示后由 `_startup_summary()` 换算为相对 `_START_ANCHOR`（模块导入起点）的毫秒串，以一行 `action=startup_timing` 写入 `doc/log.log`。常开；重复启动与必要文件缺失等提前退出路径不记录。
 
 ## 4. 配置优先级
 

@@ -33,9 +33,14 @@ it under certain conditions; check GPLv3 for details.
 import gc
 import logging
 import sys
+import time
 import tomllib
 from datetime import datetime
 from pathlib import Path
+
+# 启动计时基准：模块导入起点（近似进程入口，不含解释器自身初始化）。
+# 必须放在重型 PySide6 导入之前，才能量到其耗时，故独立于下方导入块。
+_START_ANCHOR = time.perf_counter()
 
 from PySide6.QtCore import QElapsedTimer, QEvent, QObject, QPointF, QTimer, QUrl, Qt
 from PySide6.QtGui import (
@@ -2163,6 +2168,15 @@ def _draw_splash_version(pixmap: QPixmap) -> QPixmap:
     return pixmap
 
 
+def _startup_summary(origin: float, marks: dict) -> str:
+    """把各计时点换算为相对起点的毫秒数，拼成单行 key=数值ms 串。"""
+    parts = []
+    for name, moment in marks.items():
+        elapsed = max(0.0, (moment - origin) * 1000.0)
+        parts.append(f"{name}={round(elapsed)}ms")
+    return ";".join(parts)
+
+
 def main():
     global lift_module, multi_module, ScrollMulti, ScrollLift
     global StateManager, ThemeManager, importnames, OutputView, SlotOutputView, TextViewerDialog
@@ -2170,10 +2184,17 @@ def main():
     global BackgroundWidget, WindowTheme
     global ui_main, ui_widgetlift, ui_widgetmulti, ui_widgetscrollmulti, ui_widgetscrolllift
 
+    # 启动分阶段计时：记录各里程碑的绝对时刻，主窗口显示后写一行结构化日志。
+    startup_marks = {"entry": time.perf_counter()}
+
+    def _mark(name):
+        startup_marks[name] = time.perf_counter()
+
     # 先读取启动框所需的最小配置；其余扫描与加载都放在启动框显示之后。
     bootstrap_config, bootstrap_warnings = _bootstrap_config()
 
     app = QApplication(sys.argv)
+    _mark("app")
 
     screen = app.primaryScreen()
     geometry = screen.availableGeometry() if screen is not None else None
@@ -2206,6 +2227,7 @@ def main():
             )
         app.processEvents()
         splash_timer.start()
+        _mark("splash")
     elif splash_enabled:
         bootstrap_warnings.append(f"Missing or invalid splash image: {splash_path}")
 
@@ -2247,6 +2269,7 @@ def main():
         )
         return 1
 
+    _mark("precheck")
     try:
         from lib import Lift as lift_module
         from lib import Multi as multi_module
@@ -2275,6 +2298,7 @@ def main():
         )
         return 1
 
+    _mark("libs")
     config = getattr(importnames, "loaded_config", {})
     try:
         # 启动时规范化记忆文件，移除旧版偏好与窗口尺寸。
@@ -2312,6 +2336,7 @@ def main():
     startup_warnings = list(dict.fromkeys(startup_warnings))
     for warning in startup_warnings:
         StateManager.log("WARN", "startup_fallback", error=warning)
+    _mark("data")
 
     window = MainWindow(
         themes,
@@ -2328,6 +2353,7 @@ def main():
     except (OSError, ValueError, KeyError) as exc:
         logging.exception("应用启动主题失败: %s", exc)
         StateManager.log("ERROR", "startup_theme", error=str(exc))
+    _mark("window")
     revealed = []
 
     def activate_window():
@@ -2370,6 +2396,10 @@ def main():
         if activation_requests:
             activation_requests.clear()
             activate_window()
+        _mark("reveal")
+        StateManager.log(
+            "INFO", "startup_timing", result=_startup_summary(_START_ANCHOR, startup_marks)
+        )
 
     if splash is None:
         reveal_window()

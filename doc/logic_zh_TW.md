@@ -76,6 +76,7 @@ WITHOUT ANY WARRANTY; see the GNU General Public License for more details.
 16. 模式：`[app].default_mode` > `Multi`；數量固定從 1 開始。
 17. 建立 `MainWindow`、套用主題；主視窗是否立即顯示取決於 `[splash].mode`。
 18. `[splash].mode = 1` 時先只顯示啟動畫面，剩餘時間到後才顯示主視窗並關閉啟動畫面；其他模式在主視窗就緒後立即顯示並關閉啟動畫面。
+19. 啟動分階段計時：`main()` 內於 entry/app/splash/precheck/libs/data/window/reveal 各里程碑記錄時刻，主視窗顯示後由 `_startup_summary()` 換算為相對 `_START_ANCHOR`（模組匯入起點）的毫秒字串，以一行 `action=startup_timing` 寫入 `doc/log.log`。此功能常開；重複啟動與必要檔缺失等提前退出路徑不記錄。
 
 ## 4. 設定優先順序
 

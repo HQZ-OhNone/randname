@@ -91,6 +91,12 @@ of randname 3.12.1. Simplified Chinese: `logic_zh_CN.md`. Traditional Chinese:
 18. With `[splash].mode = 1`, only the splash is shown until the remaining time
     elapses, then the main window appears and the splash closes. Other modes
     show the window and close the splash as soon as the window is ready.
+19. Startup phase timing: `main()` records timestamps at the
+    entry/app/splash/precheck/libs/data/window/reveal milestones; once the
+    window is shown, `_startup_summary()` converts them into milliseconds
+    relative to `_START_ANCHOR` (module import start) and writes one
+    `action=startup_timing` line to `doc/log.log`. Always enabled; early exits
+    (duplicate instance, missing required files) are not logged.
 
 ## 4. Configuration precedence
 
