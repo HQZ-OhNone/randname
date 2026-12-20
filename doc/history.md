@@ -12,6 +12,32 @@ WITHOUT ANY WARRANTY; see the GNU General Public License for more details.
 This file is appended per session: completed work, unresolved findings, and
 verification results.
 
+## 2026-12-21 / 3.13.4
+
+### 已完成 / Completed
+
+- 启动器源码迁入 `lib/`：`git mv script/launcher_win.cpp lib/launcher_win.cpp`、`git mv script/launcher_linux.c lib/launcher_linux.c`，新增 `lib/launcher_win.rc`；`script/` 只留构建/测试脚本。同步 build.sh、build.bat、CI pwsh 步骤、`test_launcher_signal.py`（改读 `lib/`）、manifest 与三份 logic。
+- Windows 启动器图标（randname1）：`.rc` 嵌入 `ui/randname1.ico` 为资源 ID 1，build.bat 与 CI 步骤先跑 `rc /nologo /I . /fo ... lib\\launcher_win.rc` 再把 `.res` 交给 `cl`；`launcher_win.cpp` 设 `WNDCLASSW.hIcon/hIconSm` 与 `WM_SETICON`。
+- Linux 启动器图标（randname1）：`launcher_linux.c` PNG 加载改 RGBA，新增 `set_window_icon()` 以 `XChangeProperty` 设 `_NET_WM_ICON`（来源 `ui/randname1.png`，缺失静默跳过）。
+- GitHub Release 整理：每个次版本线保留最新版（共 13 个 Release），删除 13 个多余 Release（保留 git tag）；被删版本的 release note 按版本顺序合并入保留版正文（3.13.3/3.11.2/3.9.1/3.6.2/3.4.4/3.3.1/3.1.7）。清理前正文已备份至 `/tmp/opencode/releases_backup/`。
+- 版本升至 3.13.4，README/manifest/三份 logic §20+§54 同步。
+
+### 发现但未解决 / Found but unresolved
+
+- Windows `.rc` 嵌入与 `WM_SETICON` 尚未在 CI / 真机验证（本机无 MSVC/rc），需下次 Windows 构建确认 `randname-launcher.exe` 图标正常。
+- Linux 启动器本机仅验证 `gcc -Wall -Wextra` 编译通过，无 Xvfb 未跑运行时 `_NET_WM_ICON` 目测。
+- 按新规则本次提交改用专属 ssh key 签名，未 push。
+
+### 验证 / Verification
+
+- 全量单测 133 项通过（`test_launcher_signal.py` 新增 rc 契约与图标标记守卫）。
+- `gcc -O2 -Wall -Wextra lib/launcher_linux.c -lX11 -lpng` 编译通过；build.bat 保持纯 CRLF（86 行）；manifest JSON 解析通过。
+- Release 列表确认 13 个、均保留 tag，v3.13.3 正文含 4 个次版本段落。
+
+### English summary
+
+- Moved the launcher sources into `lib/` (win cpp + new rc, linux c), leaving script/ for build/test scripts; updated build scripts, CI, tests, manifest and logic docs. Added the randname1 icon to both launchers: Windows embeds ui/randname1.ico via rc.exe + WNDCLASS/SETICON; Linux sets `_NET_WM_ICON` from ui/randname1.png (RGBA loader). Consolidated GitHub Releases: one latest per minor line (13 kept), 13 deleted with tags preserved, sub-version notes merged into the kept bodies after backup. Version 3.13.4; 133 tests pass; committed with the dedicated SSH key and not pushed.
+
 ## 2026-12-20 / 3.13.3
 
 ### 已完成 / Completed

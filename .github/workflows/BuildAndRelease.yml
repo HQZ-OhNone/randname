@@ -197,7 +197,14 @@ jobs:
                   elseif (Test-Path "build\main.dist") { "build\main.dist" } else { "" }
           if (-not $dist) { Write-Warning "dist 目录缺失，跳过启动器"; exit 0 }
           if (-not (Get-Command cl.exe -ErrorAction SilentlyContinue)) { Write-Warning "未检测到 cl，跳过启动器"; exit 0 }
-          cmd /c "cl /nologo /O2 /utf-8 /DUNICODE /D_UNICODE /Fe:""$dist\randname-launcher.exe"" script\launcher_win.cpp user32.lib gdi32.lib gdiplus.lib /link /SUBSYSTEM:WINDOWS"
+          if (-not (Get-Command rc.exe -ErrorAction SilentlyContinue)) { Write-Warning "未检测到 rc，跳过启动器"; exit 0 }
+          $res = Join-Path $env:TEMP "randname-launcher.res"
+          cmd /c "rc /nologo /I . /fo ""$res"" lib\launcher_win.rc"
+          if ($LASTEXITCODE -ne 0) {
+            Write-Warning "启动器图标资源编译失败（不影响主程序打包）"
+            exit 0
+          }
+          cmd /c "cl /nologo /O2 /utf-8 /DUNICODE /D_UNICODE /Fe:""$dist\randname-launcher.exe"" lib\launcher_win.cpp ""$res"" user32.lib gdi32.lib gdiplus.lib /link /SUBSYSTEM:WINDOWS"
           if ($LASTEXITCODE -ne 0) {
             Write-Warning "启动器编译失败（不影响主程序打包）"
             Remove-Item "$dist\randname-launcher.exe" -ErrorAction SilentlyContinue

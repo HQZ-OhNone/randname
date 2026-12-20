@@ -496,7 +496,7 @@ time=2026-10-18 12:00:00 level=INFO action=Multi result=(...)
 
 ## 20. 版本
 
-当前版本：**3.13.3**。
+当前版本：**3.13.4**。
 
 3.8.x 主要变化：
 
@@ -728,8 +728,8 @@ time=2026-10-18 12:00:00 level=INFO action=Multi result=(...)
 ## 44. 3.12.4 双端独立 splash 启动器（实验原型）
 
 - 目标：在 Python/Qt 初始化之前用原生代码显示启动画面，缩短老设备体感启动时间（本机基线：PySide6 导入约 0.1–0.5s、QApplication 约 1s、首次渲染约 1s）。
-- `script/launcher_linux.c`：X11 override-redirect 窗口 + libpng 直贴；`fork`+`execv` 启动同目录 `randname`；就绪信号用管道（子进程继承写端，环境变量 `RANDNAME_READY_FD` 传递 fd）；无 DISPLAY 时降级为透明转发。
-- `script/launcher_win.cpp`：Win32 置顶弹窗 + GDI+ 绘图；`CreateProcessW` 启动同目录 `randname.exe`，注入 `RANDNAME_READY_EVENT` 命名事件；`MsgWaitForMultipleObjects` 等待「事件/子进程退出/用户关闭/60s 超时」。
+- `lib/launcher_linux.c`：X11 override-redirect 窗口 + libpng 直贴；`fork`+`execv` 启动同目录 `randname`；就绪信号用管道（子进程继承写端，环境变量 `RANDNAME_READY_FD` 传递 fd）；无 DISPLAY 时降级为透明转发。
+- `lib/launcher_win.cpp`：Win32 置顶弹窗 + GDI+ 绘图；`CreateProcessW` 启动同目录 `randname.exe`，注入 `RANDNAME_READY_EVENT` 命名事件；`MsgWaitForMultipleObjects` 等待「事件/子进程退出/用户关闭/60s 超时」。
 - Python 侧 `main.py` 新增 `_notify_launcher_ready()`：`reveal_window` 后写管道字节或 `ctypes OpenEventW/SetEvent`；无启动器环境静默跳过。重复实例等提前退出无需通知——启动器同时等待子进程句柄。
 - 关闭时序修正：启动器收到就绪信号后立即销毁 splash 窗口，之后仍阻塞等待子进程退出并透传退出码（AppImage FUSE 挂载须保持存活）。
 - 构建集成：`script/build.sh` 把 dist 目录定位前移并追加 gcc 编译（缺 gcc/x11/libpng 时跳过）；`script/build.bat` 检测 `cl` 后编译；CI Linux 依赖新增 `libx11-dev`、`libpng-dev`，Windows 新增 `ilammy/msvc-dev-cmd` 步骤。
@@ -803,3 +803,10 @@ time=2026-10-18 12:00:00 level=INFO action=Multi result=(...)
 - 3.13.2 的 pwsh 独立步骤首次拿到 cl 真实输出：`launcher_win.c` 以 C 模式编译，`gdiplus.h`（含 `Image::FromFile`、`new/delete`、`using namespace Gdiplus`）报大量 C2223/C2061 语法错误 → 启动器仍未产出。**根因：GDI+ 头是 C++ 接口，`.c` 扩展名让 cl 按 C 编译**。
 - 修复：文件重命名 `script/launcher_win.c` → `launcher_win.cpp`（cl 依扩展名自动 C++）；workflow 步骤、build.bat、测试与 manifest 引用同步；编译参数补 `/DUNICODE /D_UNICODE` 消除宽字符警告。
 - 附带结论：3.13.1/3.13.2 期间「bat 在 Nuitka 后断流」的疑惑仍在（诊断行 `[build.bat] Nuitka returned errorlevel=` 是否出现待下次日志确认），但 CI 启动器已不依赖 bat——pwsh 步骤为准，bat 段仅服务本机手动构建。
+
+## 54. 3.13.4 启动器图标与源码迁入 lib
+
+- 目录整理：启动器源码由 `script/` 迁入 `lib/`（`lib/launcher_linux.c`、`lib/launcher_win.cpp`、新增 `lib/launcher_win.rc`）；`script/` 只保留与程序功能无关的测试与编译脚本，构建脚本/CI/测试/manifest 引用同步更新。
+- Windows 图标：`lib/launcher_win.rc` 将 `ui/randname1.ico` 嵌入为资源 ID 1（`IDI_LAUNCHER_ICON`），`rc.exe` 在 `cl` 之前编译（build.bat 与 CI pwsh 步骤）；`launcher_win.cpp` 设定 `WNDCLASSW.hIcon/hIconSm` 并在建窗后 `WM_SETICON`，exe 文件图标与窗口/工作列图标统一为 randname1。
+- Linux 图标：`launcher_linux.c` 的 PNG 载入改为 32 位 RGBA（无 alpha 时补不透明），以 `XChangeProperty` 设置 `_NET_WM_ICON`，来源 `ui/randname1.png`（套件已含），缺图静默跳过。
+- GitHub Release 整理（非代码）：每个次版本线仅保留最新 Release（13 个），其余 13 个删除但保留 git tag；各次版本线被删版本的 release note 合并入保留版本正文。

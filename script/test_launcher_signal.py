@@ -65,6 +65,9 @@ class LauncherSourceTests(unittest.TestCase):
         # 环境传递回归防护：必须走进程环境继承，不得手工拼环境块
         # （曾把条目写在块结束符之后，子进程读不到事件名）。
         "SetEnvironmentVariableW",
+        # 启动器图标：资源 ID 与 WM_SETICON 窗口图标。
+        "IDI_LAUNCHER_ICON",
+        "WM_SETICON",
     ]
     MARKERS_LINUX = [
         "randname",
@@ -77,6 +80,9 @@ class LauncherSourceTests(unittest.TestCase):
         # 白屏回归防护：XCreateImage 必须用 32 位展开缓冲（bpl=w*4）。
         "xrgb_w * 4",
         "xrgb",
+        # 启动器图标：读取 randname1.png 并设置 _NET_WM_ICON。
+        "ui/randname1.png",
+        "_NET_WM_ICON",
     ]
 
     def test_launcher_present_detection(self):
@@ -92,15 +98,21 @@ class LauncherSourceTests(unittest.TestCase):
             self.assertNotIn(marker, text, f"launcher_linux.c 残留 {marker}")
 
     def _read(self, name):
-        path = ROOT / "script" / name
-        self.assertTrue(path.is_file(), f"缺少 {name}")
+        # 3.13.4 起启动器源码位于 lib/，script/ 仅保留测试与编译脚本。
+        path = ROOT / "lib" / name
+        self.assertTrue(path.is_file(), f"缺少 lib/{name}")
         return path.read_text(encoding="utf-8")
 
     def test_gpl_headers(self):
-        for name in ("launcher_win.cpp", "launcher_linux.c"):
+        for name in ("launcher_win.cpp", "launcher_win.rc", "launcher_linux.c"):
             text = self._read(name)
             head = "\n".join(text.splitlines()[:15])
             self.assertIn("GNU General Public License", head)
+
+    def test_windows_icon_resource(self):
+        text = self._read("launcher_win.rc")
+        self.assertIn("ICON", text)
+        self.assertIn("ui/randname1.ico", text)
 
     def test_windows_markers(self):
         text = self._read("launcher_win.cpp")

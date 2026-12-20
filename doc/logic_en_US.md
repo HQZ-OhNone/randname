@@ -583,7 +583,7 @@ Run: `QT_QPA_PLATFORM=offscreen python -m unittest discover -s script -p 'test_*
 
 ## 20. Version
 
-Current version: **3.13.3**.
+Current version: **3.13.4**.
 
 Main changes in the 3.8.x series:
 
@@ -916,11 +916,11 @@ Main changes in the 3.8.x series:
 - Goal: show the startup image with native code before Python/Qt
   initialization to cut perceived startup time on slow devices (local
   baseline: PySide6 import ~0.1-0.5s, QApplication ~1s, first paint ~1s).
-- `script/launcher_linux.c`: X11 override-redirect window plus libpng blit;
+- `lib/launcher_linux.c`: X11 override-redirect window plus libpng blit;
   `fork`+`execv` starts the sibling `randname`; readiness uses a pipe (the
   child inherits the write end, fd passed via `RANDNAME_READY_FD`); with no
   DISPLAY it degrades to a transparent forwarder.
-- `script/launcher_win.cpp`: topmost Win32 popup plus GDI+ drawing;
+- `lib/launcher_win.cpp`: topmost Win32 popup plus GDI+ drawing;
   `CreateProcessW` starts the sibling `randname.exe` with the
   `RANDNAME_READY_EVENT` named event injected;
   `MsgWaitForMultipleObjects` waits for event / child exit / user dismiss /
@@ -1143,3 +1143,10 @@ Main changes in the 3.8.x series:
   open (pending the `[build.bat] Nuitka returned errorlevel=` diagnostic line
   in the next log), but the CI launcher no longer depends on the batch file —
   the pwsh step is authoritative and the bat section only serves local builds.
+
+## 54. 3.13.4 Launcher icons and source moved into lib
+
+- Layout: launcher sources moved from `script/` into `lib/` (`lib/launcher_linux.c`, `lib/launcher_win.cpp`, new `lib/launcher_win.rc`); `script/` keeps only feature-unrelated test and build scripts, with build scripts/CI/tests/manifest references updated.
+- Windows icon: `lib/launcher_win.rc` embeds `ui/randname1.ico` as resource ID 1 (`IDI_LAUNCHER_ICON`); `rc.exe` runs before `cl` (build.bat and the CI pwsh step). `launcher_win.cpp` sets `WNDCLASSW.hIcon/hIconSm` and `WM_SETICON` after window creation, giving the exe file and window/taskbar the randname1 icon.
+- Linux icon: `launcher_linux.c` now loads PNGs as 32-bit RGBA (opaque filler when no alpha) and sets `_NET_WM_ICON` via `XChangeProperty` from `ui/randname1.png` (already packaged); silently skipped when missing.
+- GitHub Release cleanup (not code): each minor line keeps only its latest Release (13 total); the other 13 releases were deleted while git tags were preserved, and their notes were merged into the kept release bodies.

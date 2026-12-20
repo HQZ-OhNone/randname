@@ -27,8 +27,9 @@
  *   5. 继续等待子进程退出并透传退出码。
  *
  * 编译（VS 开发者命令提示符，MSVC；文件是 C++，勿改回 .c 否则 gdiplus.h 报错）：
- *   cl /nologo /O2 /utf-8 /DUNICODE /D_UNICODE /Fe:randname-launcher.exe script\launcher_win.cpp
- *      user32.lib gdi32.lib gdiplus.lib /link /SUBSYSTEM:WINDOWS
+ *   rc /nologo /I . /fo launcher_win.res lib\launcher_win.rc
+ *   cl /nologo /O2 /utf-8 /DUNICODE /D_UNICODE /Fe:randname-launcher.exe lib\launcher_win.cpp
+ *      launcher_win.res user32.lib gdi32.lib gdiplus.lib /link /SUBSYSTEM:WINDOWS
  */
 
 #include <windows.h>
@@ -43,6 +44,7 @@ using namespace Gdiplus;
 
 #define SPLASH_TIMEOUT_MS 60000
 #define WM_APP_SHUTDOWN (WM_APP + 1)
+#define IDI_LAUNCHER_ICON 1 /* 与 launcher_win.rc 的图标资源 ID 一致。 */
 
 static Image *g_image = NULL; /* 启动图，加载失败为 NULL。 */
 static int g_img_w = 0;
@@ -175,6 +177,10 @@ int WINAPI wWinMain(HINSTANCE hinst, HINSTANCE prev, LPWSTR cmdline, int show)
         wc.lpfnWndProc = wnd_proc;
         wc.hInstance = hinst;
         wc.hCursor = LoadCursorW(NULL, IDC_ARROW);
+        wc.hIcon = LoadIconW(hinst, MAKEINTRESOURCEW(IDI_LAUNCHER_ICON));
+        wc.hIconSm = (HICON)LoadImageW(hinst, MAKEINTRESOURCEW(IDI_LAUNCHER_ICON),
+                                       IMAGE_ICON, GetSystemMetrics(SM_CXSMICON),
+                                       GetSystemMetrics(SM_CYSMICON), LR_DEFAULTCOLOR);
         wc.hbrBackground = (HBRUSH)GetStockObject(WHITE_BRUSH);
         wc.lpszClassName = L"RandnameSplashLauncher";
         RegisterClassW(&wc);
@@ -185,6 +191,13 @@ int WINAPI wWinMain(HINSTANCE hinst, HINSTANCE prev, LPWSTR cmdline, int show)
         hwnd = CreateWindowExW(WS_EX_TOPMOST, wc.lpszClassName, L"randname", WS_POPUP,
                                (sw - w) / 2, (sh - h) / 2, w, h, NULL, NULL, hinst, NULL);
         if (hwnd != NULL) {
+            /* 显式设置大小图标，确保工作列/Alt-Tab 显示 randname1 图标。 */
+            if (wc.hIcon != NULL) {
+                SendMessageW(hwnd, WM_SETICON, ICON_BIG, (LPARAM)wc.hIcon);
+            }
+            if (wc.hIconSm != NULL) {
+                SendMessageW(hwnd, WM_SETICON, ICON_SMALL, (LPARAM)wc.hIconSm);
+            }
             ShowWindow(hwnd, SW_SHOWNORMAL);
             UpdateWindow(hwnd);
         }
