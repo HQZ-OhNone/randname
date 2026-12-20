@@ -8,6 +8,18 @@
 3. 每个版本使用「中文 / English」两段，内容来自 doc/history.md 与 git 记录。
 -->
 
+## v3.13.3 — 2026-12-20
+
+### 中文
+
+- 修复 Windows 独立启动器始终未编译的问题：GDI+ 头文件是 C++ 接口，源码误用 `.c` 扩展名导致 MSVC 按 C 编译报语法错误。已重命名为 `launcher_win.cpp` 并让独立构建步骤以 C++ 编译，启动器将正常进入 Windows 包。
+- 版本更新为 3.13.3。
+
+### English
+
+- Fixed the Windows standalone launcher never compiling: GDI+ headers are a C++ interface, but the source used a `.c` extension so MSVC compiled it as C and errored. Renamed to `launcher_win.cpp`; the build step now compiles it as C++ and the launcher ships in the Windows package.
+- Version bumped to 3.13.3.
+
 ## v3.13.2 — 2026-12-20
 
 ### 中文

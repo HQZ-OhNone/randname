@@ -473,7 +473,7 @@ time=2026-10-18 12:00:00 level=INFO action=Multi result=(...)
 
 ## 20. 版本
 
-目前版本：**3.13.2**。
+目前版本：**3.13.3**。
 
 3.8.x 主要變更：
 
@@ -727,7 +727,7 @@ time=2026-10-18 12:00:00 level=INFO action=Multi result=(...)
 
 - 目標：在 Python/Qt 初始化之前以原生程式碼顯示啟動畫面，縮短老裝置體感啟動時間（本機基線：PySide6 匯入約 0.1–0.5s、QApplication 約 1s、首次渲染約 1s）。
 - `script/launcher_linux.c`：X11 override-redirect 視窗 + libpng 直貼；`fork`+`execv` 啟動同目錄 `randname`；就緒訊號用管道（子行程繼承寫端，環境變數 `RANDNAME_READY_FD` 傳遞 fd）；無 DISPLAY 時降級為透明轉發。
-- `script/launcher_win.c`：Win32 置頂彈窗 + GDI+ 繪圖；`CreateProcessW` 啟動同目錄 `randname.exe`，注入 `RANDNAME_READY_EVENT` 命名事件；`MsgWaitForMultipleObjects` 等待「事件／子行程退出／使用者關閉／60 秒逾時」。
+- `script/launcher_win.cpp`：Win32 置頂彈窗 + GDI+ 繪圖；`CreateProcessW` 啟動同目錄 `randname.exe`，注入 `RANDNAME_READY_EVENT` 命名事件；`MsgWaitForMultipleObjects` 等待「事件／子行程退出／使用者關閉／60 秒逾時」。
 - Python 端 `main.py` 新增 `_notify_launcher_ready()`：`reveal_window` 後寫管道位元組或 `ctypes OpenEventW/SetEvent`；無啟動器環境時安靜略過。重複啟動等提前退出無需通知——啟動器同時等待子行程HANDLE。
 - 關閉時序：啟動器收到就訊號後立即銷毀 splash 視窗，之後仍阻塞等待子行程退出並透傳結束碼（AppImage FUSE 掛載須保持存活）。
 - 建置整合：`script/build.sh` 將 dist 目錄定位前移並追加 gcc 編譯（缺 gcc/x11/libpng 時跳過）；`script/build.bat` 偵測 `cl` 後編譯；CI Linux 相依新增 `libx11-dev`、`libpng-dev`，Windows 新增 `ilammy/msvc-dev-cmd` 步驟。
@@ -795,3 +795,9 @@ time=2026-10-18 12:00:00 level=INFO action=Multi result=(...)
 - 兜底：workflow 在 `Build with script\build.bat` 後新增獨立 pwsh 步驟「Build splash launcher (experimental)」，自行定位 dist 目錄、偵測 `cl.exe`、直接 `cmd /c cl ...` 編譯，失敗僅警告並清理殘留，不阻斷發布。
 - 診斷：build.bat 在 Nuitka 返回後加 `echo [build.bat] Nuitka returned errorlevel=%errorlevel%`，用於下次 CI 判斷批次檔是否繼續執行。
 - build.bat 內的啟動器段保留：本機建置（使用者直接跑 bat）仍可產出啟動器；CI 兩處都編譯時後者冪等覆蓋。
+
+## 53. 3.13.3 Windows 啟動器編譯根因修復
+
+- 3.13.2 的 pwsh 獨立步驟首次取得 cl 真實輸出：`launcher_win.c` 以 C 模式編譯，`gdiplus.h`（含 `Image::FromFile`、`new/delete`、`using namespace Gdiplus`）報大量 C2223/C2061 語法錯誤 → 啟動器仍未產出。**根因：GDI+ 標頭是 C++ 介面，`.c` 副檔名使 cl 按 C 編譯**。
+- 修復：檔案重命名 `script/launcher_win.c` → `launcher_win.cpp`（cl 依副檔名自動 C++）；workflow 步驟、build.bat、測試與 manifest 引用同步；編譯參數補 `/DUNICODE /D_UNICODE` 消除寬字元警告。
+- 附帶結論：3.13.1/3.13.2 期間「bat 在 Nuitka 後斷流」的疑點仍在（診斷行 `[build.bat] Nuitka returned errorlevel=` 是否出現待下次日誌確認），但 CI 啟動器已不依賴 bat——以 pwsh 步驟為準，bat 段僅服務本機手動建置。

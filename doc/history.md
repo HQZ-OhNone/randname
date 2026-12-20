@@ -12,6 +12,29 @@ WITHOUT ANY WARRANTY; see the GNU General Public License for more details.
 This file is appended per session: completed work, unresolved findings, and
 verification results.
 
+## 2026-12-20 / 3.13.3
+
+### 已完成 / Completed
+
+- 定位并修复 Windows 启动器在 CI 始终编译失败的真实根因：`launcher_win.c` 使用 GDI+ 的 C++ 接口（`Image::FromFile`、`new/delete`、`using namespace Gdiplus`），但 `.c` 扩展名使 MSVC `cl` 按 C 语言编译，`gdiplus.h` 直接报大量 C2223/C2061/C2059 语法错误 → 启动器步骤走「失败仅警告」分支，产物无 `randname-launcher.exe`。（v3.13.0–3.13.2 三次排查的 bat 行尾/括号块假说均非本因，pwsh 独立步骤的 cl 输出才暴露真相。）
+- 修复：`git mv script/launcher_win.c script/launcher_win.cpp`（cl 依 `.cpp` 自动按 C++ 编译）；同步更新 build.bat、workflow 独立步骤、`test_launcher_signal.py`、project-manifest、三份 logic 中的文件名与编译命令引用；编译参数补 `/DUNICODE /D_UNICODE` 消除宽字符告警。
+- 头注释加「文件是 C++，勿改回 .c」警示；三份 logic 追加 §53；releasenote 置顶 v3.13.3 段；README/版本/manifest → 3.13.3。
+
+### 发现但未解决 / Found but unresolved
+
+- build.bat 在 CI runner 上于 Nuitka 成功后静默停止执行的确切原因仍未定位（本机无 Windows 复现）；但 CI 启动器已不依赖 bat——pwsh 独立步骤为准，bat 启动器段仅服务本机手动构建。诊断行 `[build.bat] Nuitka returned errorlevel=` 留待观察。
+- 本次为 `.cpp` 改名的首次 CI 编译，`randname-launcher.exe` 是否成功进入 7z 待运行结果确认；Windows 启动器运行时行为（事件通知、GDI+ 绘制、杀软）仍待真机验证。
+
+### 验证 / Verification
+
+- 全量单测 132 项通过（含更新后的 launcher 源码契约测试）。
+- manifest JSON 解析通过；build.bat 保持纯 CRLF。
+- 源码为改名 + 参数增补，Linux 产物不受影响。
+
+### English summary
+
+- Root-caused why the Windows launcher never shipped: `launcher_win.c` uses GDI+'s C++ API, but the `.c` extension forced MSVC to compile it as C, producing cascading gdiplus.h syntax errors that the warn-only step swallowed. Renamed to `launcher_win.cpp` (cl compiles it as C++), updated all references, and added `/DUNICODE /D_UNICODE`. The earlier batch-file line-ending hypotheses were not the cause. Version 3.13.3; awaiting CI to confirm the launcher lands in the 7z.
+
 ## 2026-12-20 / 3.13.2
 
 ### 已完成 / Completed

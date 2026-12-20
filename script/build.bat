@@ -62,7 +62,7 @@ if not exist "%DIST_DIR%" set DIST_DIR=build\main.dist
 if not exist "%DIST_DIR%" goto :launcher_done
 where cl >nul 2>nul
 if errorlevel 1 goto :launcher_no_msvc
-cl /nologo /O2 /utf-8 /Fe:"%DIST_DIR%\randname-launcher.exe" script\launcher_win.c user32.lib gdi32.lib gdiplus.lib /link /SUBSYSTEM:WINDOWS
+cl /nologo /O2 /utf-8 /DUNICODE /D_UNICODE /Fe:"%DIST_DIR%\randname-launcher.exe" script\launcher_win.cpp user32.lib gdi32.lib gdiplus.lib /link /SUBSYSTEM:WINDOWS
 if errorlevel 1 goto :launcher_fail
 echo 启动器已编译：%DIST_DIR%\randname-launcher.exe
 goto :launcher_done

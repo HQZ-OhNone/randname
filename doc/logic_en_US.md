@@ -583,7 +583,7 @@ Run: `QT_QPA_PLATFORM=offscreen python -m unittest discover -s script -p 'test_*
 
 ## 20. Version
 
-Current version: **3.13.2**.
+Current version: **3.13.3**.
 
 Main changes in the 3.8.x series:
 
@@ -920,7 +920,7 @@ Main changes in the 3.8.x series:
   `fork`+`execv` starts the sibling `randname`; readiness uses a pipe (the
   child inherits the write end, fd passed via `RANDNAME_READY_FD`); with no
   DISPLAY it degrades to a transparent forwarder.
-- `script/launcher_win.c`: topmost Win32 popup plus GDI+ drawing;
+- `script/launcher_win.cpp`: topmost Win32 popup plus GDI+ drawing;
   `CreateProcessW` starts the sibling `randname.exe` with the
   `RANDNAME_READY_EVENT` named event injected;
   `MsgWaitForMultipleObjects` waits for event / child exit / user dismiss /
@@ -1128,3 +1128,18 @@ Main changes in the 3.8.x series:
   that point.
 - The launcher section stays in build.bat: local Windows builds still get the
   launcher from it, and if both paths run on CI the result is idempotent.
+
+## 53. 3.13.3 Windows launcher compile root-cause fix
+
+- The 3.13.2 pwsh step finally surfaced real cl output: `launcher_win.c` was
+  compiled as C, and `gdiplus.h` (which uses `Image::FromFile`, `new/delete`,
+  `using namespace Gdiplus`) produced masses of C2223/C2061 errors, so the
+  launcher still never shipped. **Root cause: GDI+ headers are a C++ interface;
+  the `.c` extension forced C mode.**
+- Fix: renamed `script/launcher_win.c` → `launcher_win.cpp` (cl auto-selects
+  C++ by extension); workflow step, build.bat, tests and manifest references
+  updated; added `/DUNICODE /D_UNICODE` to silence wide-char warnings.
+- Side note: why build.bat silently stops after Nuitka on the runner remains
+  open (pending the `[build.bat] Nuitka returned errorlevel=` diagnostic line
+  in the next log), but the CI launcher no longer depends on the batch file —
+  the pwsh step is authoritative and the bat section only serves local builds.

@@ -97,18 +97,18 @@ class LauncherSourceTests(unittest.TestCase):
         return path.read_text(encoding="utf-8")
 
     def test_gpl_headers(self):
-        for name in ("launcher_win.c", "launcher_linux.c"):
+        for name in ("launcher_win.cpp", "launcher_linux.c"):
             text = self._read(name)
             head = "\n".join(text.splitlines()[:15])
             self.assertIn("GNU General Public License", head)
 
     def test_windows_markers(self):
-        text = self._read("launcher_win.c")
+        text = self._read("launcher_win.cpp")
         for marker in self.MARKERS_WIN:
             self.assertIn(marker, text)
         # 负向守卫：不再手工拼 CreateProcessW 环境块（历史缺陷来源）。
         for banned in ("GetEnvironmentStringsW", "CREATE_UNICODE_ENVIRONMENT"):
-            self.assertNotIn(banned, text, f"launcher_win.c 残留 {banned}")
+            self.assertNotIn(banned, text, f"launcher_win.cpp 残留 {banned}")
 
     def test_linux_markers(self):
         text = self._read("launcher_linux.c")

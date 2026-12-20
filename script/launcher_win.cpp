@@ -26,8 +26,8 @@
  *   4. 事件置位、子进程退出或 60 秒超时后关闭 splash（点击/ Esc 也可提前关闭）；
  *   5. 继续等待子进程退出并透传退出码。
  *
- * 编译（VS 开发者命令提示符，MSVC）：
- *   cl /nologo /O2 /utf-8 /Fe:randname-launcher.exe script\launcher_win.c
+ * 编译（VS 开发者命令提示符，MSVC；文件是 C++，勿改回 .c 否则 gdiplus.h 报错）：
+ *   cl /nologo /O2 /utf-8 /DUNICODE /D_UNICODE /Fe:randname-launcher.exe script\launcher_win.cpp
  *      user32.lib gdi32.lib gdiplus.lib /link /SUBSYSTEM:WINDOWS
  */
 
