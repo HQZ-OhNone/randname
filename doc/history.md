@@ -12,6 +12,28 @@ WITHOUT ANY WARRANTY; see the GNU General Public License for more details.
 This file is appended per session: completed work, unresolved findings, and
 verification results.
 
+## 2026-12-20 / 3.13.2
+
+### 已完成 / Completed
+
+- 3.13.1 发布后核验：v3.13.1 的 windows.7z 仍无 `randname-launcher.exe`；CI 日志确认 build.bat 依旧止于 Nuitka `Successfully created`（无报错、job 成功、CRLF 已生效）。**3.13.1 的行尾/括号块根因假说被证伪**，真实原因在 Linux 侧无法复现定位。
+- 兜底修复：workflow build-windows 新增独立 pwsh 步骤「Build splash launcher (experimental)」，绕开批处理直接 `cmd /c cl` 编译启动器；cl 缺失或编译失败仅警告并清理残留，不阻断发布。
+- 诊断增强：build.bat 在 Nuitka 返回后输出 `[build.bat] Nuitka returned errorlevel=...`，供下次 CI 日志判断批处理是否继续。
+- build.bat 启动器段保留（本机直接运行仍有效）。版本 3.13.2，manifest build-windows 条目、三份 logic §20/§52、releasenote 同步。
+
+### 发现但未解决 / Found but unresolved
+
+- **build.bat 在 CI runner 上于 Nuitka 后静默终止的确切原因未明**（候选：Nuitka 子进程句柄继承干扰 Actions cmd 包装、`--show-progress` 输出尾部截断步骤流等，均无法本机验证）；新 pwsh 步骤若仍无产出需再降级排查 `cl.exe` 检测逻辑。
+
+### 验证 / Verification
+
+- 全量单测 132 项通过；`file script/build.bat` 确认纯 CRLF（84 行）；manifest JSON 解析通过。
+- Windows 启动器编译结果待本次 CI 运行确认。
+
+### English summary
+
+- v3.13.1 shipped without the Windows launcher again: the CI batch log still stops dead at Nuitka's success line with no error, falsifying the LF/parenthesis hypothesis (unreproducible locally). Added a dedicated pwsh workflow step that compiles the launcher directly with cl (warn-only on failure), plus a diagnostic echo in build.bat after Nuitka returns. Version 3.13.2; awaiting the next CI run to confirm the launcher lands in the 7z.
+
 ## 2026-12-20 / 3.13.1
 
 ### 已完成 / Completed

@@ -496,7 +496,7 @@ time=2026-10-18 12:00:00 level=INFO action=Multi result=(...)
 
 ## 20. 版本
 
-当前版本：**3.13.1**。
+当前版本：**3.13.2**。
 
 3.8.x 主要变化：
 
@@ -789,4 +789,11 @@ time=2026-10-18 12:00:00 level=INFO action=Multi result=(...)
 ## 51. 3.13.1 Windows 构建脚本修复
 
 - v3.13.0 的 Windows 产物缺少 `randname-launcher.exe`：CI 日志显示 build.bat 在 Nuitka 成功后即结束，连尾部 `echo 構建完成` 都未执行。根因判定为批处理文件纯 LF 行尾叠加括号块/标签新写法导致 cmd 提前终止（旧版纯 LF 但尾部仅简单单行语法，故历史构建无恙）。
-- 修复：`script/build.bat` 全文转为 CRLF；启动器段重写为单行 `if`+`goto` 风格（`:launcher_no_msvc`/`:launcher_fail`/`:launcher_done`），不再使用括号块。Windows 启动器编译结果需下一次 CI 日志确认。
+- 修复：`script/build.bat` 全文转 CRLF；启动器段重写为单行 `if`+`goto` 风格（`:launcher_no_msvc`/`:launcher_fail`/`:launcher_done`），不再使用括号块。Windows 启动器编译结果需下一次 CI 日志确认。
+
+## 52. 3.13.2 Windows CI 启动器编译兜底
+
+- 3.13.1（CRLF + 无括号块）后 CI 仍复现同一现象：build.bat 日志止于 Nuitka `Successfully created`，启动器段无任何输出且产物无 `randname-launcher.exe`；步骤间无报错、job 成功。行尾/括号块假说被证伪，原因未定位（Windows 环境无法本机复现）。
+- 兜底：workflow 在 `Build with script\build.bat` 后新增独立 pwsh 步骤「Build splash launcher (experimental)」，自行定位 dist 目录、检测 `cl.exe`、直接 `cmd /c cl ...` 编译，失败仅警告并清理残留，不阻断发布。
+- 诊断：build.bat 在 Nuitka 返回后加 `echo [build.bat] Nuitka returned errorlevel=%errorlevel%`，用于下次 CI 判断批处理是否继续执行。
+- build.bat 内的启动器段保留：本机构建（用户直接跑 bat）仍可产出启动器；CI 两处都编译时后者幂等覆盖。

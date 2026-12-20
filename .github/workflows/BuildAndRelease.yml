@@ -190,6 +190,21 @@ jobs:
         shell: cmd
         run: script\build.bat
 
+      - name: Build splash launcher (experimental)
+        shell: pwsh
+        run: |
+          $dist = if (Test-Path "build\randname.dist") { "build\randname.dist" }
+                  elseif (Test-Path "build\main.dist") { "build\main.dist" } else { "" }
+          if (-not $dist) { Write-Warning "dist 目录缺失，跳过启动器"; exit 0 }
+          if (-not (Get-Command cl.exe -ErrorAction SilentlyContinue)) { Write-Warning "未检测到 cl，跳过启动器"; exit 0 }
+          cmd /c "cl /nologo /O2 /utf-8 /Fe:""$dist\randname-launcher.exe"" script\launcher_win.c user32.lib gdi32.lib gdiplus.lib /link /SUBSYSTEM:WINDOWS"
+          if ($LASTEXITCODE -ne 0) {
+            Write-Warning "启动器编译失败（不影响主程序打包）"
+            Remove-Item "$dist\randname-launcher.exe" -ErrorAction SilentlyContinue
+            exit 0
+          }
+          Write-Output "启动器已编译：$dist\randname-launcher.exe"
+
       - name: Show build versions
         shell: pwsh
         run: |

@@ -583,7 +583,7 @@ Run: `QT_QPA_PLATFORM=offscreen python -m unittest discover -s script -p 'test_*
 
 ## 20. Version
 
-Current version: **3.13.1**.
+Current version: **3.13.2**.
 
 Main changes in the 3.8.x series:
 
@@ -1109,3 +1109,22 @@ Main changes in the 3.8.x series:
   rewritten in single-line `if`+`goto` style (`:launcher_no_msvc` /
   `:launcher_fail` / `:launcher_done`) without parenthesized blocks. Whether
   the Windows launcher actually compiles must be confirmed in the next CI run.
+
+## 52. 3.13.2 Windows CI launcher-build fallback
+
+- Even with 3.13.1 (CRLF + no parenthesized blocks) the CI run reproduced the
+  same symptom: the build.bat log stops at Nuitka's `Successfully created`,
+  the launcher section produced no output, and the 7z had no
+  `randname-launcher.exe`; no error anywhere and the job succeeded. The
+  line-ending/block hypothesis is thus falsified; the real cause is unknown
+  and cannot be reproduced locally (no Windows environment).
+- Fallback: the workflow now has a dedicated pwsh step
+  "Build splash launcher (experimental)" after "Build with script\build.bat"
+  that locates the dist dir, checks for `cl.exe`, compiles via
+  `cmd /c cl ...`, and only warns plus cleans up on failure (never blocks the
+  release).
+- Diagnostics: build.bat echoes `[build.bat] Nuitka returned errorlevel=%errorlevel%`
+  right after Nuitka so the next CI log shows whether the batch continues past
+  that point.
+- The launcher section stays in build.bat: local Windows builds still get the
+  launcher from it, and if both paths run on CI the result is idempotent.

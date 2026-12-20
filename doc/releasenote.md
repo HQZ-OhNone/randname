@@ -8,6 +8,18 @@
 3. 每个版本使用「中文 / English」两段，内容来自 doc/history.md 与 git 记录。
 -->
 
+## v3.13.2 — 2026-12-20
+
+### 中文
+
+- 修复 Windows CI 未附带独立启动器的问题：新增独立构建步骤直接以 MSVC 编译 `randname-launcher.exe`（失败仅警告不阻断），并在构建脚本中加入诊断输出。
+- 版本更新为 3.13.2。
+
+### English
+
+- Fixed the Windows CI package missing the standalone splash launcher: a dedicated build step now compiles `randname-launcher.exe` with MSVC directly (warn-only on failure), plus diagnostic output in the batch script.
+- Version bumped to 3.13.2.
+
 ## v3.13.1 — 2026-12-20
 
 ### 中文

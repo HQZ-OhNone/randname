@@ -473,7 +473,7 @@ time=2026-10-18 12:00:00 level=INFO action=Multi result=(...)
 
 ## 20. 版本
 
-目前版本：**3.13.1**。
+目前版本：**3.13.2**。
 
 3.8.x 主要變更：
 
@@ -788,3 +788,10 @@ time=2026-10-18 12:00:00 level=INFO action=Multi result=(...)
 
 - v3.13.0 的 Windows 產物缺少 `randname-launcher.exe`：CI 日誌顯示 build.bat 在 Nuitka 成功後即結束，連尾部 `echo 構建完成` 都未執行。根因判定為批次檔純 LF 行尾疊加括號塊/標籤新寫法導致 cmd 提前終止（舊版純 LF 但尾部僅簡單單行語法，故歷史建置無恙）。
 - 修復：`script/build.bat` 全文轉為 CRLF；啟動器段重寫為單行 `if`+`goto` 風格（`:launcher_no_msvc`/`:launcher_fail`/`:launcher_done`），不再使用括號塊。Windows 啟動器編譯結果需下一次 CI 日誌確認。
+
+## 52. 3.13.2 Windows CI 啟動器編譯兜底
+
+- 3.13.1（CRLF + 無括號塊）後 CI 仍重現同一現象：build.bat 日誌止於 Nuitka `Successfully created`，啟動器段無任何輸出且產物無 `randname-launcher.exe`；步驟間無報錯、job 成功。行尾/括號塊假說被證偽，原因未定位（Windows 環境無法本機重現）。
+- 兜底：workflow 在 `Build with script\build.bat` 後新增獨立 pwsh 步驟「Build splash launcher (experimental)」，自行定位 dist 目錄、偵測 `cl.exe`、直接 `cmd /c cl ...` 編譯，失敗僅警告並清理殘留，不阻斷發布。
+- 診斷：build.bat 在 Nuitka 返回後加 `echo [build.bat] Nuitka returned errorlevel=%errorlevel%`，用於下次 CI 判斷批次檔是否繼續執行。
+- build.bat 內的啟動器段保留：本機建置（使用者直接跑 bat）仍可產出啟動器；CI 兩處都編譯時後者冪等覆蓋。

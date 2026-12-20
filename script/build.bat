@@ -54,6 +54,7 @@ nuitka ^
   --nofollow-import-to=PySide6.QtXml ^
   main.py
 if errorlevel 1 goto :fail
+echo [build.bat] Nuitka returned errorlevel=%errorlevel%
 
 REM 定位 Nuitka 输出目录，编译实验性独立 splash 启动器（仅随包分发，默认入口不变）。
 set DIST_DIR=build\randname.dist
