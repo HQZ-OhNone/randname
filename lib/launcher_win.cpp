@@ -172,8 +172,10 @@ int WINAPI wWinMain(HINSTANCE hinst, HINSTANCE prev, LPWSTR cmdline, int show)
         }
     }
     if (g_image != NULL) {
-        WNDCLASSW wc;
+        /* 必须用 WNDCLASSEXW 才有 hIconSm（WNDCLASSW 无此成员）。 */
+        WNDCLASSEXW wc;
         ZeroMemory(&wc, sizeof(wc));
+        wc.cbSize = sizeof(wc);
         wc.lpfnWndProc = wnd_proc;
         wc.hInstance = hinst;
         wc.hCursor = LoadCursorW(NULL, IDC_ARROW);
@@ -183,7 +185,7 @@ int WINAPI wWinMain(HINSTANCE hinst, HINSTANCE prev, LPWSTR cmdline, int show)
                                        GetSystemMetrics(SM_CYSMICON), LR_DEFAULTCOLOR);
         wc.hbrBackground = (HBRUSH)GetStockObject(WHITE_BRUSH);
         wc.lpszClassName = L"RandnameSplashLauncher";
-        RegisterClassW(&wc);
+        RegisterClassExW(&wc);
         int sw = GetSystemMetrics(SM_CXSCREEN);
         int sh = GetSystemMetrics(SM_CYSCREEN);
         int w = g_img_w * 10 > sw * 9 ? sw * 9 / 10 : g_img_w;

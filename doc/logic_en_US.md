@@ -583,7 +583,7 @@ Run: `QT_QPA_PLATFORM=offscreen python -m unittest discover -s script -p 'test_*
 
 ## 20. Version
 
-Current version: **3.13.4**.
+Current version: **3.13.5**.
 
 Main changes in the 3.8.x series:
 
@@ -1150,3 +1150,9 @@ Main changes in the 3.8.x series:
 - Windows icon: `lib/launcher_win.rc` embeds `ui/randname1.ico` as resource ID 1 (`IDI_LAUNCHER_ICON`); `rc.exe` runs before `cl` (build.bat and the CI pwsh step). `launcher_win.cpp` sets `WNDCLASSW.hIcon/hIconSm` and `WM_SETICON` after window creation, giving the exe file and window/taskbar the randname1 icon.
 - Linux icon: `launcher_linux.c` now loads PNGs as 32-bit RGBA (opaque filler when no alpha) and sets `_NET_WM_ICON` via `XChangeProperty` from `ui/randname1.png` (already packaged); silently skipped when missing.
 - GitHub Release cleanup (not code): each minor line keeps only its latest Release (13 total); the other 13 releases were deleted while git tags were preserved, and their notes were merged into the kept release bodies.
+
+## 55. 3.13.5 Windows launcher window-class fix
+
+- The v3.13.4 Windows CI exposed a compile error: `WNDCLASSW` has no `hIconSm` member (it belongs to `WNDCLASSEXW`), so `launcher_win.cpp` failed its first real C++ compile and the launcher took the warn branch again.
+- Fix: switched to `WNDCLASSEXW` (with `cbSize`) plus `RegisterClassExW`, keeping `hIcon/hIconSm` and `WM_SETICON`; `test_launcher_signal.py` gained `WNDCLASSEXW`/`RegisterClassExW` contract guards.
+- The v3.13.4 minor release, missing the Windows launcher, is superseded by 3.13.5 (release notes combine 3.13.4 + 3.13.5).

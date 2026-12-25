@@ -496,7 +496,7 @@ time=2026-10-18 12:00:00 level=INFO action=Multi result=(...)
 
 ## 20. 版本
 
-当前版本：**3.13.4**。
+当前版本：**3.13.5**。
 
 3.8.x 主要变化：
 
@@ -810,3 +810,9 @@ time=2026-10-18 12:00:00 level=INFO action=Multi result=(...)
 - Windows 图标：`lib/launcher_win.rc` 将 `ui/randname1.ico` 嵌入为资源 ID 1（`IDI_LAUNCHER_ICON`），`rc.exe` 在 `cl` 之前编译（build.bat 与 CI pwsh 步骤）；`launcher_win.cpp` 设定 `WNDCLASSW.hIcon/hIconSm` 并在建窗后 `WM_SETICON`，exe 文件图标与窗口/工作列图标统一为 randname1。
 - Linux 图标：`launcher_linux.c` 的 PNG 载入改为 32 位 RGBA（无 alpha 时补不透明），以 `XChangeProperty` 设置 `_NET_WM_ICON`，来源 `ui/randname1.png`（套件已含），缺图静默跳过。
 - GitHub Release 整理（非代码）：每个次版本线仅保留最新 Release（13 个），其余 13 个删除但保留 git tag；各次版本线被删版本的 release note 合并入保留版本正文。
+
+## 55. 3.13.5 Windows 启动器窗口类修复
+
+- v3.13.4 的 Windows CI 暴露编译错误：`WNDCLASSW` 结构没有 `hIconSm` 成员（该成员属于 `WNDCLASSEXW`），`launcher_win.cpp` 首次真实 C++ 编译失败、启动器仍走了 warn 分支。
+- 修复：改用 `WNDCLASSEXW`（设 `cbSize`）+ `RegisterClassExW`，保留 `hIcon/hIconSm` 与 `WM_SETICON`；`test_launcher_signal.py` 增加 `WNDCLASSEXW`/`RegisterClassExW` 契约守卫。
+- 3.13.4 的小版本发布因 Windows 启动器缺失将由 3.13.5 取代（发布正文合并 3.13.4 + 3.13.5 说明）。

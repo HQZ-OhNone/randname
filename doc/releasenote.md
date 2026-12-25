@@ -8,6 +8,22 @@
 3. 每个版本使用「中文 / English」两段，内容来自 doc/history.md 与 git 记录。
 -->
 
+## v3.13.5 — 2026-12-25
+
+### 中文
+
+- 为 Windows 与 Linux 独立启动器（`randname-launcher`）加入 `randname1` 图标：Windows 将 `ui/randname1.ico` 嵌入可执行文件并使用 `WNDCLASSEXW`/`WM_SETICON` 设置窗口/工作列图标；Linux 通过 `_NET_WM_ICON` 使用 `ui/randname1.png`。
+- 启动器源码整理：`launcher_win.cpp`、`launcher_linux.c` 与新增的 `launcher_win.rc` 移入 `lib/`，`script/` 仅保留构建与测试脚本；构建脚本、CI、测试与项目清单同步更新。
+- 修复 Windows 启动器窗口类编译错误（`WNDCLASSW` 无 `hIconSm`，改用 `WNDCLASSEXW` + `RegisterClassExW`）。
+- 版本更新为 3.13.5。
+
+### English
+
+- Added the `randname1` icon to the standalone launchers on Windows and Linux: Windows embeds `ui/randname1.ico` into the executable and uses `WNDCLASSEXW`/`WM_SETICON` for the window/taskbar icon; Linux sets `_NET_WM_ICON` from `ui/randname1.png`.
+- Launcher sources reorganized: `launcher_win.cpp`, `launcher_linux.c` and the new `launcher_win.rc` moved into `lib/`, leaving `script/` for build and test scripts only; build scripts, CI, tests and the project manifest updated accordingly.
+- Fixed the Windows launcher window-class compile error (`WNDCLASSW` lacks `hIconSm`; switched to `WNDCLASSEXW` + `RegisterClassExW`).
+- Version bumped to 3.13.5.
+
 ## v3.13.4 — 2026-12-24
 
 ### 中文

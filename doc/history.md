@@ -12,6 +12,28 @@ WITHOUT ANY WARRANTY; see the GNU General Public License for more details.
 This file is appended per session: completed work, unresolved findings, and
 verification results.
 
+## 2026-12-25 / 3.13.5
+
+### 已完成 / Completed
+
+- v3.13.4 发布后核验发现 Windows CI 编译失败：`WNDCLASSW` 无 `hIconSm` 成员（属于 `WNDCLASSEXW`），`lib/launcher_win.cpp` 报 C2039/C2660，启动器未进入 7z（又走 warn 分支）。
+- 修复：改用 `WNDCLASSEXW`（设 `cbSize`）+ `RegisterClassExW`，保留 `hIcon/hIconSm` 与 `WM_SETICON`；测试增加 `WNDCLASSEXW`/`RegisterClassExW` 契约守卫。
+- 版本 3.13.5，manifest/README/三份 logic §20+§55/releasenote 双语段/history 同步；3.13.5 发布正文合并 3.13.4 + 3.13.5 范围。
+- `~/.gitconfig` 的 `format = gpg` 已修为 `format = openpgp`，备份验证后删除。
+
+### 发现但未解决 / Found but unresolved
+
+- Windows 端改用 `WNDCLASSEXW` 后能否编译成功与图标是否生效待本次 CI/真机确认。
+- v3.13.4 的 Release 待 3.13.5 成功后清理（保持 3.13.x 仅留最新）。
+
+### 验证 / Verification
+
+- 133 项单测通过；manifest JSON 解析通过。
+
+### English summary
+
+- v3.13.4's Windows CI failed because WNDCLASSW has no hIconSm (use WNDCLASSEXW); fixed launcher_win.cpp to WNDCLASSEXW+RegisterClassExW, added contract guards, bumped to 3.13.5 and combined 3.13.4+3.13.5 release notes. Fixed ~/.gitconfig gpg.format to openpgp and removed the backup after verifying.
+
 ## 2026-12-21 / 3.13.4
 
 ### 已完成 / Completed

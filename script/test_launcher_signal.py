@@ -68,6 +68,9 @@ class LauncherSourceTests(unittest.TestCase):
         # 启动器图标：资源 ID 与 WM_SETICON 窗口图标。
         "IDI_LAUNCHER_ICON",
         "WM_SETICON",
+        # WNDCLASSW 没有 hIconSm，必须用 WNDCLASSEXW/RegisterClassExW。
+        "WNDCLASSEXW",
+        "RegisterClassExW",
     ]
     MARKERS_LINUX = [
         "randname",
