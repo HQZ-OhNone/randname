@@ -7,7 +7,7 @@
     "license": "GPL-3.0-or-later",
     "entrypoint": "main.py",
     "version_file": "lib/version.py",
-    "app_version": "3.13.5",
+    "app_version": "3.13.6",
     "python": "3.12.10",
     "gui": "PySide6 6.11.1 (Qt 6)",
     "build_tool": "Nuitka 4.1.3",
@@ -41,7 +41,7 @@
     {
       "path": "script/build.sh",
       "language": "bash",
-      "purpose": "Linux build: compile all .ui files, package with Nuitka, build the experimental splash launcher, then create a Linux x86_64 AppImage.",
+      "purpose": "Linux build: compile all .ui files, package with Nuitka, build the experimental splash launcher, then create a Linux x64 AppImage.",
       "invocation": "script/build.sh",
       "args": [],
       "env": [
@@ -66,7 +66,7 @@
         "build/",
         "build/main.dist/randname-launcher",
         "build/AppDir/",
-        "build/randname-<version>.linux.x86_64.AppImage"
+        "build/randname-<version>.linux.x64.AppImage"
       ],
       "side_effects": [
         "installs/upgrades pip and Nuitka/PySide6",
@@ -103,7 +103,7 @@
       "writes": [
         "lib/ui_*.py",
         "build/",
-        "build/randname.dist/randname-launcher.exe"
+        "build/randname.dist/randname launcher.exe"
       ],
       "side_effects": [
         "installs/upgrades pip and Nuitka/PySide6",
@@ -121,12 +121,13 @@
     {
       "path": "lib/launcher_linux.c",
       "language": "c",
-      "purpose": "Experimental standalone splash launcher (Linux): shows ui/randname-start.png before Python/Qt startup via an X11+libpng override-redirect window (also served on Wayland desktops through XWayland), then to a transparent forwarder when no X display opens; spawns randname, closes the splash on the ready pipe byte, child exit, or timeout, and propagates the child exit code. The native Wayland path was removed in 3.12.8. Widget/window icon comes from ui/randname1.png via _NET_WM_ICON.",
+      "purpose": "Experimental standalone splash launcher (Linux): shows ui/randname-start.png before Python/Qt startup via an X11+libpng override-redirect window (also served on Wayland desktops through XWayland), then to a transparent forwarder when no X display opens; spawns randname, closes the splash on the ready pipe byte, child exit, or timeout, and propagates the child exit code. The native Wayland path was removed in 3.12.8. Widget/window icon comes from ui/randname1.png via _NET_WM_ICON. Reads [splash] sizing from config/config.toml and caps either edge at 500px with bilinear RGBA scaling.",
       "invocation": "gcc -O2 lib/launcher_linux.c -lX11 -lpng (run automatically by script/build.sh)",
       "args": [],
       "reads": [
         "ui/randname-start.png (packaged layout)",
         "ui/randname1.png (packaged layout, window icon)",
+        "config/config.toml (or .config.default.toml, [splash])",
         "randname (same directory, spawned)"
       ],
       "writes": [],
@@ -136,11 +137,12 @@
     {
       "path": "lib/launcher_win.cpp",
       "language": "cpp",
-      "purpose": "Experimental standalone splash launcher (Windows): shows ui\\randname-start.png via Win32+GDI+ before Python/Qt startup, spawns randname.exe inheriting RANDNAME_READY_EVENT from the process environment, waits on the named event, child exit, or timeout, then propagates the child exit code. Embedded icon resource (lib/launcher_win.rc) and WM_SETICON give the exe and window the randname1 icon.",
-      "invocation": "cl /nologo /O2 /utf-8 /DUNICODE /D_UNICODE /Fe:randname-launcher.exe lib\\launcher_win.cpp user32.lib gdi32.lib gdiplus.lib /link /SUBSYSTEM:WINDOWS (C++ source; run by script/build.bat locally and by a dedicated CI pwsh step; keep .cpp so cl compiles gdiplus.h as C++)",
+      "purpose": "Experimental standalone splash launcher (Windows): shows ui\\randname-start.png via Win32+GDI+ before Python/Qt startup, spawns randname.exe inheriting RANDNAME_READY_EVENT from the process environment, waits on the named event, child exit, or timeout, then propagates the child exit code. Embedded icon resource (lib/launcher_win.rc) and WM_SETICON give the exe and window the randname1 icon. Reads [splash] sizing from config/config.toml and caps either edge at 500px.",
+      "invocation": "cl /nologo /O2 /utf-8 /DUNICODE /D_UNICODE /Fe:\"randname launcher.exe\" lib\\launcher_win.cpp user32.lib gdi32.lib gdiplus.lib /link /SUBSYSTEM:WINDOWS (C++ source; run by script/build.bat locally and by a dedicated CI pwsh step; keep .cpp so cl compiles gdiplus.h as C++)",
       "args": [],
       "reads": [
         "ui\\randname-start.png (packaged layout)",
+        "config\\config.toml (or .config.default.toml, [splash])",
         "randname.exe (same directory, spawned)"
       ],
       "writes": [],
@@ -150,7 +152,7 @@
     {
       "path": "lib/launcher_win.rc",
       "language": "rc",
-      "purpose": "Windows resource script embedding ui/randname1.ico as icon resource ID 1 for randname-launcher.exe.",
+      "purpose": "Windows resource script embedding ui/randname1.ico as icon resource ID 1 for randname launcher.exe.",
       "invocation": "rc /nologo /I . /fo <out>.res lib\\launcher_win.rc (compiled before cl by script/build.bat locally and the CI pwsh step)",
       "args": [],
       "reads": [
@@ -163,7 +165,7 @@
     {
       "path": "script/test_launcher_signal.py",
       "language": "python",
-      "purpose": "Unit tests for _notify_launcher_ready() and _launcher_present() (pipe signal, invalid/empty env, splash suppression), plus static contract markers of the two launcher C prototypes and a guard that no native Wayland code remains.",
+      "purpose": "Unit tests for _notify_launcher_ready() and _launcher_present() (pipe signal, invalid/empty env, splash suppression), plus static contract markers of the two launcher C prototypes and a guard that no native Wayland code remains. Guards the 500px edge cap, config parsing markers and the spaced Windows launcher name.",
       "invocation": ".venv/bin/python -m unittest discover -s script -p 'test_*.py'",
       "args": [],
       "reads": [
@@ -767,18 +769,18 @@
       },
       {
         "id": "build-linux",
-        "purpose": "Build Nuitka standalone, package Linux x64 tar.xz and x86_64 AppImage.",
+        "purpose": "Build Nuitka standalone, package Linux x64 tar.zst and linux.x64 AppImage.",
         "runs_on": "ubuntu-24.04",
         "artifacts": [
-          "randname-<version>.linux.x64.tar.xz",
-          "randname-<version>.linux.x86_64.AppImage"
+          "randname-<version>.linux.x64.tar.zst",
+          "randname-<version>.linux.x64.AppImage"
         ]
       },
       {
         "id": "build-windows",
         "purpose": "Build and package the Windows x64 7z; a dedicated pwsh step compiles the experimental splash launcher after build.bat (cl may silently stop the batch after Nuitka on the CI runner).",
         "runs_on": "windows-latest",
-        "artifact": "randname-<version>.windows.x64.7z"
+        "artifact": "randname-<version>.win.x64.7z"
       },
       {
         "id": "release",
@@ -790,7 +792,7 @@
     ],
     "notes": [
       "CI calls script/build.sh and script/build.bat directly; update the scripts once when packaging changes.",
-      "Linux packaging produces both tar.xz and AppImage; appimagetool and the type2 runtime are downloaded by build.sh during CI.",
+      "Linux packaging produces both tar.zst and AppImage; appimagetool and the type2 runtime are downloaded by build.sh during CI.",
       "Release job checks out the repo only to read doc/releasenote.md."
     ]
   },

@@ -583,7 +583,7 @@ Run: `QT_QPA_PLATFORM=offscreen python -m unittest discover -s script -p 'test_*
 
 ## 20. Version
 
-Current version: **3.13.5**.
+Current version: **3.13.6**.
 
 Main changes in the 3.8.x series:
 
@@ -881,14 +881,14 @@ Main changes in the 3.8.x series:
   `build/main.dist` or `build/randname.dist` into `build/AppDir` and generates
   `AppRun`, `randname.desktop`, and the icon.
 - The script downloads `appimagetool` and the AppImage type2 runtime and writes
-  `build/randname-<version>.linux.x86_64.AppImage`. `APPIMAGETOOL` and
+  `build/randname-<version>.linux.x64.AppImage`. `APPIMAGETOOL` and
   `APPIMAGE_RUNTIME` can point at local copies.
 - `SKIP_APPIMAGE=1` keeps only the Nuitka standalone directory for local
   debugging.
 - Packaging uses `appimagetool --appimage-extract-and-run`, so the build host
   does not need FUSE. End users should have FUSE; without it they can pass
   `--appimage-extract-and-run`.
-- CI uploads both the `tar.xz` and the AppImage, and the GitHub Release publishes
+- CI uploads both the `tar.zst` and the AppImage, and the GitHub Release publishes
   both Linux packages.
 - Version bumped to 3.12.1.
 
@@ -1099,7 +1099,7 @@ Main changes in the 3.8.x series:
 
 ## 51. 3.13.1 Windows build script fix
 
-- The v3.13.0 Windows package lacked `randname-launcher.exe`: CI logs show
+- The v3.13.0 Windows package lacked `randname launcher.exe`: CI logs show
   build.bat stopped right after Nuitka succeeded, not even reaching the final
   `echo` line. Root cause assessment: the batch file used pure LF endings, and
   the newly introduced parenthesized blocks with labels made cmd terminate the
@@ -1115,7 +1115,7 @@ Main changes in the 3.8.x series:
 - Even with 3.13.1 (CRLF + no parenthesized blocks) the CI run reproduced the
   same symptom: the build.bat log stops at Nuitka's `Successfully created`,
   the launcher section produced no output, and the 7z had no
-  `randname-launcher.exe`; no error anywhere and the job succeeded. The
+  `randname launcher.exe`; no error anywhere and the job succeeded. The
   line-ending/block hypothesis is thus falsified; the real cause is unknown
   and cannot be reproduced locally (no Windows environment).
 - Fallback: the workflow now has a dedicated pwsh step
@@ -1156,3 +1156,11 @@ Main changes in the 3.8.x series:
 - The v3.13.4 Windows CI exposed a compile error: `WNDCLASSW` has no `hIconSm` member (it belongs to `WNDCLASSEXW`), so `launcher_win.cpp` failed its first real C++ compile and the launcher took the warn branch again.
 - Fix: switched to `WNDCLASSEXW` (with `cbSize`) plus `RegisterClassExW`, keeping `hIcon/hIconSm` and `WM_SETICON`; `test_launcher_signal.py` gained `WNDCLASSEXW`/`RegisterClassExW` contract guards.
 - The v3.13.4 minor release, missing the Windows launcher, is superseded by 3.13.5 (release notes combine 3.13.4 + 3.13.5).
+
+## 56. 3.13.6 Exit button, launcher sizing config and release naming
+
+- Added an Exit button at the bottom-right of the main window: placed in the same bottom bar layout as the mode nav (after the stretch), clicking triggers `action_exit` (same source as the menu bar), and text/tooltip follow the language; the bottom-bar font cap for mode and exit buttons went from 14 to 15 (one size larger), applied in `_apply_ui_config`.
+- Unified launcher sizing: `lib/launcher_linux.c` and `lib/launcher_win.cpp` now read `[splash]` from sibling `config/config.toml` (`size_mode`/`screen_ratio`/`aspect_ratio`/`width`/`height`; fallback to `.config.default.toml` when missing, keep defaults on parse failure), matching main.py `_configured_size` semantics and fitting the original aspect ratio; either edge is capped at `LAUNCHER_MAX_EDGE` = 500px (keeping the 9/10 screen guard). Linux uses a new bilinear `scale_rgba()` before blitting; Windows relies on GDI+ `DrawImage` scaling. Measured config read+parse cost is ~0.06ms, negligible.
+- Windows launcher output renamed to `randname launcher.exe` (space, no hyphen), with build.bat, CI pwsh, tests, manifest and docs updated; Linux remains `randname-launcher`.
+- Release asset naming: Windows `randname-x.x.x.win.x64.7z`; Linux `randname-x.x.x.linux.x64.tar.zst` (via `tar --zstd`) and `randname-x.x.x.linux.x64.AppImage`; workflow, build.sh AppImage output name, README and manifest updated.
+- Version bumped to 3.13.6.

@@ -12,6 +12,30 @@ WITHOUT ANY WARRANTY; see the GNU General Public License for more details.
 This file is appended per session: completed work, unresolved findings, and
 verification results.
 
+## 2026-12-26 / 3.13.6
+
+### 已完成 / Completed
+
+- 主視窗右下角新增退出按鈕：與模式切換同一底欄佈局（stretch 後），點擊觸發 `action_exit`，文字/tooltip 隨語言；底欄模式切換與退出按鈕字號上限 14→15。
+- Launcher 讀取 `config/config.toml` 的 `[splash]`（缺失回退 `.config.default.toml`，解析失敗用預設），與 main.py `_configured_size` 同語義，等比適配原圖並將任一邊上限設為 `LAUNCHER_MAX_EDGE` = 500px（螢幕 9/10 保護保留）；Linux 新增雙線性 `scale_rgba()` 縮放，Windows 由 GDI+ 縮放。
+- Windows 啟動器檔名改為 `randname launcher.exe`（空格，去連字號），同步 build.bat、CI、測試、manifest、README。
+- Release 產物命名調整：Windows `randname-x.x.x.win.x64.7z`；Linux `randname-x.x.x.linux.x64.tar.zst`（`tar --zstd`）與 `randname-x.x.x.linux.x64.AppImage`；workflow / build.sh / README / manifest 同步。
+- 版本 3.13.6，三份 logic 追加 §56 並更新 §20；history 記錄。
+
+### 發現但未解決 / Found but unresolved
+
+- 本次未 push 亦未發版（依用戶指示）；Windows 端新解析邏輯與含空格檔名待下次 CI 驗證；Linux 縮放效果待真機目測。
+- 歷史 §55 中原誤標 3.13.5 的內容已修正回 3.13.5。
+
+### 驗證 / Verification
+
+- 全量單測（含新增退出按鈕測試與 launcher 契約標記）待執行結果。
+- `gcc -O2 -Wall -Wextra lib/launcher_linux.c -lX11 -lpng` 編譯通過。
+
+### English summary
+
+- Added the bottom-right Exit button (same bottom bar as mode nav, triggers action_exit, localized) and raised the bottom-bar font cap from 14 to 15. Launchers now read [splash] sizing from config/config.toml (fallback defaults) and cap either edge at 500px, with Linux bilinear scaling. Windows launcher renamed to "randname launcher.exe". Release assets renamed to win.x64.7z, linux.x64.tar.zst (tar --zstd), and linux.x64.AppImage. Version 3.13.6, not pushed.
+
 ## 2026-12-25 / 3.13.5
 
 ### 已完成 / Completed

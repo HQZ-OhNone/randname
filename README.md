@@ -17,7 +17,7 @@
 ### 技術實現
 - python3.12.10
 - qt6.11.1(pyside6)
-- 目前版本：3.13.5
+- 目前版本：3.13.6
 
 ### 許可證
 [GNU General Public License v3.0](./doc/gpl-3.0.md)
@@ -30,14 +30,14 @@
 
 #### 方案一、使用預編譯程序
 1. 請從 [releases](https://github.com/HQZ-OhNone/randname/releases) 下載預編譯程序
-2. Linux 建議下載 `randname-<版本>.linux.x86_64.AppImage`，加入執行權限後直接運行：
+2. Linux 建議下載 `randname-<版本>.linux.x64.AppImage`，加入執行權限後直接運行：
 ```bash
-chmod +x randname-<版本>.linux.x86_64.AppImage
-./randname-<版本>.linux.x86_64.AppImage
+chmod +x randname-<版本>.linux.x64.AppImage
+./randname-<版本>.linux.x64.AppImage
 ```
-   若系統沒有 FUSE，可使用 `--appimage-extract-and-run` 參數，或改下載 `tar.xz` 解壓後運行 `randname`。
+   若系統沒有 FUSE，可使用 `--appimage-extract-and-run` 參數，或改下載 `tar.zst` 解壓後運行 `randname`。
 3. Windows 請下載 `.7z`，解壓到合適目錄後運行 `randname.exe`
-4. 實驗性功能：解壓版目錄附帶獨立啟動程式 `randname-launcher`（Windows 為 `randname-launcher.exe`），可在主程式載入前更早顯示啟動畫面；預設入口不變，可直接執行主程式，亦可選用它啟動
+4. 實驗性功能：解壓版目錄附帶獨立啟動程式 `randname-launcher`（Windows 為 `randname launcher.exe`），可在主程式載入前更早顯示啟動畫面；預設入口不變，可直接執行主程式，亦可選用它啟動
 
 #### 方案二、從 Python 源碼運行
 1. 在本機配置 Python 環境，可贊考 [Python官方網站](https://www.python.org/)
@@ -83,14 +83,14 @@ pip install nuitka==4.1.3 pyside6==6.11.1
 
 直接运行仓库中的 [`script/build.sh`](./script/build.sh) 或 [`script/build.bat`](./script/build.bat)。构建脚本会遍历 `ui/*.ui`，自动编译全套最新界面文件到 `lib/ui_*.py`。
 
-5. 找到 `build` 目錄下的可執行文件，或 `build/randname-<版本>.linux.x86_64.AppImage`，運行即可。
+5. 找到 `build` 目錄下的可執行文件，或 `build/randname-<版本>.linux.x64.AppImage`，運行即可。
 6. Linux 建置腳本會自動下載 `appimagetool` 並打包 AppImage；若只需 Nuitka standalone 目錄，可執行 `SKIP_APPIMAGE=1 script/build.sh`。也可用 `APPIMAGETOOL=/path/to/appimagetool` 指定本機已有的工具。
 ```bash
 # 直接運行 AppImage
-chmod +x build/randname-<版本>.linux.x86_64.AppImage
-./build/randname-<版本>.linux.x86_64.AppImage
+chmod +x build/randname-<版本>.linux.x64.AppImage
+./build/randname-<版本>.linux.x64.AppImage
 ```
-AppImage 需要系統 FUSE；沒有 FUSE 時可加 `--appimage-extract-and-run`。若仍偏好壓縮包，可自行將 Nuitka standalone 目錄打包為 `tar.xz`。
+AppImage 需要系統 FUSE；沒有 FUSE 時可加 `--appimage-extract-and-run`。若仍偏好壓縮包，可自行將 Nuitka standalone 目錄打包為 `tar.zst`。
 
 ### 反饋
 歡迎提 [issue](https://github.com/HQZ-OhNone/randname/issues) 或寄信至 <ohnone_hqz@outlook.com>。

@@ -36,6 +36,7 @@
 
 #include <poll.h>
 #include <png.h>
+#include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -48,6 +49,16 @@
 
 
 #define SPLASH_TIMEOUT_MS 60000
+#define LAUNCHER_MAX_EDGE 500 /* 启动图任意一边的最大像素，保证大屏观感统一。 */
+
+/* 从 config/config.toml 的 [splash] 读取的尺寸设置（缺省值与 main.py 一致）。 */
+typedef struct {
+    int fixed;
+    int width;
+    int height;
+    double ratio;
+    double aspect;
+} SplashConfig;
 
 /* 当前毫秒时刻（单调时钟）。 */
 static long now_ms(void)
@@ -122,6 +133,230 @@ static unsigned char *load_png_rgba(const char *path, int *width, int *height)
     *width = w;
     *height = h;
     return pixels;
+}
+
+static void trim_ascii(char *text)
+{
+    char *start = text;
+    while (*start != '\0' && isspace((unsigned char)*start)) {
+        start++;
+    }
+    if (start != text) {
+        memmove(text, start, strlen(start) + 1);
+    }
+    size_t len = strlen(text);
+    while (len > 0 && isspace((unsigned char)text[len - 1])) {
+        text[--len] = '\0';
+    }
+}
+
+/* 只扫描 [splash] 节，解析失败或文件不存在时返回 0（调用方保留默认值）。 */
+static int parse_splash_config(const char *path, SplashConfig *cfg)
+{
+    FILE *fp = fopen(path, "rb");
+    if (fp == NULL) {
+        return 0;
+    }
+    char line[2048];
+    int in_splash = 0;
+    while (fgets(line, sizeof(line), fp) != NULL) {
+        char *hash = strchr(line, '#');
+        if (hash != NULL) {
+            *hash = '\0';
+        }
+        trim_ascii(line);
+        if (line[0] == '\0') {
+            continue;
+        }
+        if (line[0] == '[') {
+            char *end = strchr(line, ']');
+            if (end != NULL) {
+                *end = '\0';
+            }
+            in_splash = (strcmp(line + 1, "splash") == 0);
+            continue;
+        }
+        if (!in_splash) {
+            continue;
+        }
+        char *eq = strchr(line, '=');
+        if (eq == NULL) {
+            continue;
+        }
+        *eq = '\0';
+        char *key = line;
+        char *val = eq + 1;
+        trim_ascii(key);
+        trim_ascii(val);
+        if (strcmp(key, "size_mode") == 0) {
+            if (val[0] == '"') {
+                char *quote = strrchr(val + 1, '"');
+                if (quote != NULL) {
+                    *quote = '\0';
+                }
+                cfg->fixed = (strcmp(val + 1, "fixed") == 0);
+            } else {
+                cfg->fixed = (strcmp(val, "fixed") == 0);
+            }
+        } else if (strcmp(key, "width") == 0) {
+            cfg->width = atoi(val);
+        } else if (strcmp(key, "height") == 0) {
+            cfg->height = atoi(val);
+        } else if (strcmp(key, "screen_ratio") == 0) {
+            cfg->ratio = atof(val);
+        } else if (strcmp(key, "aspect_ratio") == 0) {
+            cfg->aspect = atof(val);
+        }
+    }
+    fclose(fp);
+    return 1;
+}
+
+static void load_splash_config(const char *dir, SplashConfig *cfg)
+{
+    char path[4200];
+    snprintf(path, sizeof(path), "%s/config/config.toml", dir);
+    if (!parse_splash_config(path, cfg)) {
+        snprintf(path, sizeof(path), "%s/.config.default.toml", dir);
+        parse_splash_config(path, cfg);
+    }
+}
+
+/* 按配置计算显示尺寸：与 main.py _configured_size 同语义，并按比例适配原图，
+ * 同时把任意一边限制在 LAUNCHER_MAX_EDGE 内，避免大屏上过大。 */
+static void compute_launcher_size(const SplashConfig *cfg, int sw, int sh,
+                                  int img_w, int img_h, int *out_w, int *out_h)
+{
+    double box_w;
+    double box_h;
+    if (cfg->fixed && cfg->width > 0 && cfg->height > 0) {
+        box_w = cfg->width;
+        box_h = cfg->height;
+    } else {
+        double ratio = cfg->ratio;
+        if (!(ratio >= 0.05)) {
+            ratio = 0.05;
+        }
+        if (ratio > 1.0) {
+            ratio = 1.0;
+        }
+        double aspect = cfg->aspect;
+        if (!(aspect >= 0.1)) {
+            aspect = 0.1;
+        }
+        box_w = sw * ratio;
+        box_h = box_w / aspect;
+        if (box_h > sh * ratio) {
+            box_h = sh * ratio;
+            box_w = box_h * aspect;
+        }
+    }
+    double limit_w = sw * 0.9;
+    double limit_h = sh * 0.9;
+    if (limit_w > LAUNCHER_MAX_EDGE) {
+        limit_w = LAUNCHER_MAX_EDGE;
+    }
+    if (limit_h > LAUNCHER_MAX_EDGE) {
+        limit_h = LAUNCHER_MAX_EDGE;
+    }
+    if (box_w > limit_w) {
+        box_w = limit_w;
+    }
+    if (box_h > limit_h) {
+        box_h = limit_h;
+    }
+    if (box_w < 1.0) {
+        box_w = 1.0;
+    }
+    if (box_h < 1.0) {
+        box_h = 1.0;
+    }
+    int w = (int)box_w;
+    int h = (int)box_h;
+    if (img_w > 0 && img_h > 0) {
+        double scale = box_w / img_w;
+        if (box_h / img_h < scale) {
+            scale = box_h / img_h;
+        }
+        w = (int)(img_w * scale + 0.5);
+        h = (int)(img_h * scale + 0.5);
+        if (w < 1) {
+            w = 1;
+        }
+        if (h < 1) {
+            h = 1;
+        }
+        if (w > (int)box_w) {
+            w = (int)box_w;
+        }
+        if (h > (int)box_h) {
+            h = (int)box_h;
+        }
+        if (w > LAUNCHER_MAX_EDGE) {
+            w = LAUNCHER_MAX_EDGE;
+        }
+        if (h > LAUNCHER_MAX_EDGE) {
+            h = LAUNCHER_MAX_EDGE;
+        }
+    }
+    *out_w = w;
+    *out_h = h;
+}
+
+/* 双线性缩放到目标尺寸（RGBA）；失败返回 NULL。 */
+static unsigned char *scale_rgba(const unsigned char *src, int sw, int sh, int dw, int dh)
+{
+    unsigned char *dst = malloc((size_t)dw * (size_t)dh * 4);
+    if (dst == NULL) {
+        return NULL;
+    }
+    for (int y = 0; y < dh; y++) {
+        double sy = ((double)y + 0.5) * (double)sh / (double)dh - 0.5;
+        int y0 = (int)sy;
+        if (y0 < 0) {
+            y0 = 0;
+        }
+        int y1 = y0 + 1;
+        if (y1 >= sh) {
+            y1 = sh - 1;
+        }
+        double wy = sy - (double)y0;
+        if (wy < 0.0) {
+            wy = 0.0;
+        }
+        if (wy > 1.0) {
+            wy = 1.0;
+        }
+        for (int x = 0; x < dw; x++) {
+            double sx = ((double)x + 0.5) * (double)sw / (double)dw - 0.5;
+            int x0 = (int)sx;
+            if (x0 < 0) {
+                x0 = 0;
+            }
+            int x1 = x0 + 1;
+            if (x1 >= sw) {
+                x1 = sw - 1;
+            }
+            double wx = sx - (double)x0;
+            if (wx < 0.0) {
+                wx = 0.0;
+            }
+            if (wx > 1.0) {
+                wx = 1.0;
+            }
+            const unsigned char *p00 = src + ((size_t)y0 * (size_t)sw + (size_t)x0) * 4;
+            const unsigned char *p10 = src + ((size_t)y0 * (size_t)sw + (size_t)x1) * 4;
+            const unsigned char *p01 = src + ((size_t)y1 * (size_t)sw + (size_t)x0) * 4;
+            const unsigned char *p11 = src + ((size_t)y1 * (size_t)sw + (size_t)x1) * 4;
+            unsigned char *out = dst + ((size_t)y * (size_t)dw + (size_t)x) * 4;
+            for (int c = 0; c < 4; c++) {
+                double top = p00[c] * (1.0 - wx) + p10[c] * wx;
+                double bottom = p01[c] * (1.0 - wx) + p11[c] * wx;
+                out[c] = (unsigned char)(top * (1.0 - wy) + bottom * wy + 0.5);
+            }
+        }
+    }
+    return dst;
 }
 
 /* 设置窗口 _NET_WM_ICON（来源 randname1.png，缺失时静默跳过）。 */
@@ -237,15 +472,25 @@ int main(int argc, char **argv)
     int img_w = 0;
     int img_h = 0;
     unsigned char *pixels = load_png_rgba(splash, &img_w, &img_h);
-    int win_w = img_w > 0 ? img_w : 600;
-    int win_h = img_h > 0 ? img_h : 300;
     int screen_w = DisplayWidth(dpy, screen);
     int screen_h = DisplayHeight(dpy, screen);
-    if (win_w * 10 > screen_w * 9) {
-        win_w = screen_w * 9 / 10;
-    }
-    if (win_h * 10 > screen_h * 9) {
-        win_h = screen_h * 9 / 10;
+    SplashConfig cfg = { 0, 0, 0, 0.25, 2.0 };
+    load_splash_config(self, &cfg);
+    int win_w = 480;
+    int win_h = 240;
+    compute_launcher_size(&cfg, screen_w, screen_h,
+                          img_w > 0 ? img_w : 1000, img_h > 0 ? img_h : 1000,
+                          &win_w, &win_h);
+    /* 等比缩放到目标尺寸后贴图（配置/上限与原图尺寸不同时）。 */
+    if (pixels != NULL && img_w > 0 && img_h > 0
+        && (win_w != img_w || win_h != img_h)) {
+        unsigned char *scaled = scale_rgba(pixels, img_w, img_h, win_w, win_h);
+        if (scaled != NULL) {
+            free(pixels);
+            pixels = scaled;
+            img_w = win_w;
+            img_h = win_h;
+        }
     }
 
     XSetWindowAttributes attrs;

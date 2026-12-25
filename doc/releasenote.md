@@ -8,6 +8,24 @@
 3. 每个版本使用「中文 / English」两段，内容来自 doc/history.md 与 git 记录。
 -->
 
+## v3.13.6 — 2026-12-26
+
+### 中文
+
+- 主視窗右下角新增「退出」按鈕，與模式切換按鈕同列；底欄模式切換與退出按鈕字號放大一級。
+- 獨立啟動器現在讀取 `config/config.toml` 的 `[splash]` 尺寸設定，並將啟動圖任一邊限制在 500 像素內，大螢幕上不再過大；Linux 端以雙線性縮放後顯示。
+- Windows 獨立啟動器檔名改為 `randname launcher.exe`（移除連字號）。
+- 發佈產物命名調整：Windows 為 `randname-x.x.x.win.x64.7z`；Linux 為 `randname-x.x.x.linux.x64.tar.zst` 與 `randname-x.x.x.linux.x64.AppImage`。
+- 版本更新為 3.13.6。
+
+### English
+
+- Added an Exit button at the bottom-right of the main window alongside the mode navigation buttons, and enlarged the bottom-bar button font one step.
+- The standalone launchers now read `[splash]` sizing from `config/config.toml` and cap either edge of the splash image at 500 px so it no longer looks oversized on large screens; Linux scales with bilinear filtering.
+- Renamed the Windows standalone launcher to `randname launcher.exe` (no hyphen).
+- Renamed release assets: Windows `randname-x.x.x.win.x64.7z`; Linux `randname-x.x.x.linux.x64.tar.zst` and `randname-x.x.x.linux.x64.AppImage`.
+- Version bumped to 3.13.6.
+
 ## v3.13.5 — 2026-12-25
 
 ### 中文

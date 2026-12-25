@@ -71,6 +71,11 @@ class LauncherSourceTests(unittest.TestCase):
         # WNDCLASSW 没有 hIconSm，必须用 WNDCLASSEXW/RegisterClassExW。
         "WNDCLASSEXW",
         "RegisterClassExW",
+        # 3.13.6：读取 [splash] 尺寸并限制最大边 500px；Windows 打包名含空格。
+        "LAUNCHER_MAX_EDGE",
+        "config\\\\config.toml",
+        "compute_launcher_size",
+        "randname launcher.exe",
     ]
     MARKERS_LINUX = [
         "randname",
@@ -86,6 +91,11 @@ class LauncherSourceTests(unittest.TestCase):
         # 启动器图标：读取 randname1.png 并设置 _NET_WM_ICON。
         "ui/randname1.png",
         "_NET_WM_ICON",
+        # 3.13.6：读取 [splash] 尺寸并限制最大边 500px。
+        "LAUNCHER_MAX_EDGE",
+        "config/config.toml",
+        "compute_launcher_size",
+        "scale_rgba",
     ]
 
     def test_launcher_present_detection(self):

@@ -124,12 +124,12 @@ jobs:
       - name: Verify AppImage output
         run: |
           VERSION="${{ needs.extract-version.outputs.version }}"
-          APPIMAGE="build/randname-${VERSION}.linux.x86_64.AppImage"
+          APPIMAGE="build/randname-${VERSION}.linux.x64.AppImage"
           test -x "$APPIMAGE"
           file "$APPIMAGE"
           ls -lh "$APPIMAGE"
 
-      - name: Package as .tar.xz
+      - name: Package as .tar.zst
         run: |
           VERSION="${{ needs.extract-version.outputs.version }}"
           DIST_DIR="${{ steps.find_dist.outputs.DIST_DIR }}"
@@ -137,22 +137,22 @@ jobs:
           # 先重命名 dist 目录为统一名称
           cp -r "$DIST_DIR" "randname-${VERSION}"
           # 打包为 zstd 压缩的 tar
-          tar -caf "randname-${VERSION}.linux.x64.tar.xz" "randname-${VERSION}/"
-          ls -lh "randname-${VERSION}.linux.x64.tar.xz"
+          tar --zstd -cf "randname-${VERSION}.linux.x64.tar.zst" "randname-${VERSION}/"
+          ls -lh "randname-${VERSION}.linux.x64.tar.zst"
 
       - name: Stage AppImage
         run: |
           VERSION="${{ needs.extract-version.outputs.version }}"
-          cp "build/randname-${VERSION}.linux.x86_64.AppImage" .
-          ls -lh "randname-${VERSION}.linux.x86_64.AppImage"
+          cp "build/randname-${VERSION}.linux.x64.AppImage" .
+          ls -lh "randname-${VERSION}.linux.x64.AppImage"
 
       - name: Upload Linux artifact
         uses: actions/upload-artifact@v7.0.2
         with:
           name: linux-package
           path: |
-            randname-${{ needs.extract-version.outputs.version }}.linux.x64.tar.xz
-            randname-${{ needs.extract-version.outputs.version }}.linux.x86_64.AppImage
+            randname-${{ needs.extract-version.outputs.version }}.linux.x64.tar.zst
+            randname-${{ needs.extract-version.outputs.version }}.linux.x64.AppImage
 
   # ────────────────────────────────────────────
   # Windows x64 构建
@@ -204,13 +204,13 @@ jobs:
             Write-Warning "启动器图标资源编译失败（不影响主程序打包）"
             exit 0
           }
-          cmd /c "cl /nologo /O2 /utf-8 /DUNICODE /D_UNICODE /Fe:""$dist\randname-launcher.exe"" lib\launcher_win.cpp ""$res"" user32.lib gdi32.lib gdiplus.lib /link /SUBSYSTEM:WINDOWS"
+          cmd /c "cl /nologo /O2 /utf-8 /DUNICODE /D_UNICODE /Fe:""$dist\randname launcher.exe"" lib\launcher_win.cpp ""$res"" user32.lib gdi32.lib gdiplus.lib /link /SUBSYSTEM:WINDOWS"
           if ($LASTEXITCODE -ne 0) {
             Write-Warning "启动器编译失败（不影响主程序打包）"
-            Remove-Item "$dist\randname-launcher.exe" -ErrorAction SilentlyContinue
+            Remove-Item "$dist\randname launcher.exe" -ErrorAction SilentlyContinue
             exit 0
           }
-          Write-Output "启动器已编译：$dist\randname-launcher.exe"
+          Write-Output "启动器已编译：$dist\randname launcher.exe"
 
       - name: Show build versions
         shell: pwsh
@@ -281,14 +281,14 @@ jobs:
           }
           Write-Host "Found $($sourceItems.Count) files to archive"
           # 打包
-          7z a -t7z "randname-$VERSION.windows.x64.7z" "randname-$VERSION\"
-          Get-ChildItem "randname-$VERSION.windows.x64.7z" | Format-List Name, Length
+          7z a -t7z "randname-$VERSION.win.x64.7z" "randname-$VERSION\"
+          Get-ChildItem "randname-$VERSION.win.x64.7z" | Format-List Name, Length
 
       - name: Upload Windows artifact
         uses: actions/upload-artifact@v7.0.2
         with:
           name: windows-package
-          path: randname-${{ needs.extract-version.outputs.version }}.windows.x64.7z
+          path: randname-${{ needs.extract-version.outputs.version }}.win.x64.7z
 
   # ────────────────────────────────────────────
   # 创建 GitHub Release 并上传产物
@@ -320,13 +320,13 @@ jobs:
               echo "## randname v${VERSION}"
               echo
               echo "### 下载"
-              echo "- **linux x64 AppImage**: \`randname-${VERSION}.linux.x86_64.AppImage\`"
-              echo "- **linux x64 tar.xz**: \`randname-${VERSION}.linux.x64.tar.xz\`"
-              echo "- **windows x64**: \`randname-${VERSION}.windows.x64.7z\`"
+              echo "- **linux x64 AppImage**: \`randname-${VERSION}.linux.x64.AppImage\`"
+              echo "- **linux x64 tar.zst**: \`randname-${VERSION}.linux.x64.tar.zst\`"
+              echo "- **windows x64**: \`randname-${VERSION}.win.x64.7z\`"
               echo
               echo "### 使用方式"
-              echo "- linux AppImage: \`chmod +x randname-${VERSION}.linux.x86_64.AppImage\` 后直接运行"
-              echo "- linux tar.xz: 解压后运行 \`./randname\`"
+              echo "- linux AppImage: \`chmod +x randname-${VERSION}.linux.x64.AppImage\` 后直接运行"
+              echo "- linux tar.zst: 解压后运行 \`./randname\`"
               echo "- windows: 解压后运行 \`randname.exe\`"
             } > release_notes.md
           fi
@@ -354,13 +354,13 @@ jobs:
 
       - name: Move packages to workspace root
         run: |
-          mv artifacts/*.tar.xz . 2>/dev/null || true
+          mv artifacts/*.tar.zst . 2>/dev/null || true
           mv artifacts/*.7z . 2>/dev/null || true
           mv artifacts/*.AppImage . 2>/dev/null || true
 
       - name: List downloaded files
         run: |
-          ls -lh *.tar.xz *.7z *.AppImage 2>/dev/null || true
+          ls -lh *.tar.zst *.7z *.AppImage 2>/dev/null || true
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v3.0.3
@@ -369,9 +369,9 @@ jobs:
           name: randname v${{ needs.extract-version.outputs.version }}
           body_path: release_notes.body
           files: |
-            randname-${{ needs.extract-version.outputs.version }}.linux.x64.tar.xz
-            randname-${{ needs.extract-version.outputs.version }}.linux.x86_64.AppImage
-            randname-${{ needs.extract-version.outputs.version }}.windows.x64.7z
+            randname-${{ needs.extract-version.outputs.version }}.linux.x64.tar.zst
+            randname-${{ needs.extract-version.outputs.version }}.linux.x64.AppImage
+            randname-${{ needs.extract-version.outputs.version }}.win.x64.7z
           draft: false
           prerelease: false
         env:

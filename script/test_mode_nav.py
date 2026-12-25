@@ -105,6 +105,28 @@ class ModeNavTests(unittest.TestCase):
         self.assertEqual(self.window.mode_nav_button.text(), "多抽")
         self.assertEqual(self.window.mode_nav_next.toolTip(), "下一个模式")
 
+    def test_exit_button_created_bottom_right(self):
+        self.assertIsNotNone(self.window.exit_button)
+        central = self.window.ui_main.centralwidget
+        self.assertIs(self.window.exit_button.parentWidget(), central)
+        # 位于底栏布局最后一个控件（addStretch 之后，贴右）。
+        layout = self.window.mode_nav_layout
+        self.assertEqual(layout.indexOf(self.window.exit_button), layout.count() - 1)
+        # 字号与模式按钮一致（默认配置下为 15pt，比旧版 14pt 大一档）。
+        self.assertEqual(
+            self.window.exit_button.font().pointSize(),
+            self.window.mode_nav_prev.font().pointSize(),
+        )
+        self.assertEqual(self.window.mode_nav_prev.font().pointSize(), 15)
+        self.assertEqual(self.window.exit_button.text(), "退出")
+
+    def test_exit_text_follows_language(self):
+        self.window._select_language("en_US")
+        self.assertEqual(self.window.exit_button.text(), "Exit")
+        self.assertEqual(self.window.exit_button.toolTip(), "Exit")
+        self.window._select_language("zh_CN")
+        self.assertEqual(self.window.exit_button.text(), "退出")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -97,7 +97,7 @@ if [ -z "$VERSION" ]; then
 fi
 
 APPDIR=build/AppDir
-APPIMAGE_OUT="build/randname-${VERSION}.linux.x86_64.AppImage"
+APPIMAGE_OUT="build/randname-${VERSION}.linux.x64.AppImage"
 rm -rf "$APPDIR"
 mkdir -p "$APPDIR/usr/bin" \
          "$APPDIR/usr/share/applications" \

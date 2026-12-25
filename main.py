@@ -468,6 +468,7 @@ class MainWindow(QMainWindow):
         self.mode_nav_button = None
         self.mode_nav_next = None
         self.mode_nav_layout = None
+        self.exit_button = None
         self.viewer_dialogs = {}
         self.background_layer = None
         self._background_enabled = False
@@ -861,6 +862,15 @@ class MainWindow(QMainWindow):
         layout.addWidget(self.mode_nav_button)
         layout.addWidget(self.mode_nav_next)
         layout.addStretch(1)
+        # 右下角退出按钮：与菜单栏“退出”同源，沿用同一 QPushButton 主题样式。
+        self.exit_button = QPushButton(self._t("action.exit"))
+        self.exit_button.setObjectName("exit_button")
+        self.exit_button.setToolTip(self._t("action.exit"))
+        if self.action_exit is not None:
+            self.exit_button.clicked.connect(self.action_exit.trigger)
+        else:
+            self.exit_button.clicked.connect(self._on_exit)
+        layout.addWidget(self.exit_button)
         grid.addLayout(layout, grid.indexOf(self.stacked_widget) + 1, 0)
         self.mode_nav_layout = layout
 
@@ -1016,11 +1026,13 @@ class MainWindow(QMainWindow):
             self.scroll_multi_quantity_label, self.scroll_lift_quantity_label,
         ):
             apply(widget, quantity_size)
-        # 模式栏按钮为辅助控件，字号取配置按钮字号与 14 的较小值，保持底栏紧凑。
-        nav_size = 14
+        # 底栏按钮（模式切换与退出）字号取配置按钮字号与 15 的较小值。
+        nav_size = 15
         if isinstance(button_size, (int, float)) and button_size > 0:
-            nav_size = min(int(button_size), 14)
-        for widget in (self.mode_nav_prev, self.mode_nav_button, self.mode_nav_next):
+            nav_size = min(int(button_size), 15)
+        for widget in (
+            self.mode_nav_prev, self.mode_nav_button, self.mode_nav_next, self.exit_button,
+        ):
             apply(widget, nav_size)
 
     # ------------------------------------------------------------------ menus / state
@@ -1142,6 +1154,9 @@ class MainWindow(QMainWindow):
             self.mode_nav_prev.setToolTip(self._t("mode_nav.prev"))
             self.mode_nav_button.setToolTip(self._t("mode_nav.current"))
             self.mode_nav_next.setToolTip(self._t("mode_nav.next"))
+        if self.exit_button is not None:
+            self.exit_button.setText(self._t("action.exit"))
+            self.exit_button.setToolTip(self._t("action.exit"))
 
     def _select_theme(self, name):
         app = QApplication.instance()

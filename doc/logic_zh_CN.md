@@ -496,7 +496,7 @@ time=2026-10-18 12:00:00 level=INFO action=Multi result=(...)
 
 ## 20. 版本
 
-当前版本：**3.13.5**。
+当前版本：**3.13.6**。
 
 3.8.x 主要变化：
 
@@ -708,10 +708,10 @@ time=2026-10-18 12:00:00 level=INFO action=Multi result=(...)
 ## 41. 3.12.1 Linux AppImage 打包
 
 - `script/build.sh` 在 Nuitka standalone 构建完成后，把 `build/main.dist` 或 `build/randname.dist` 组装成 `build/AppDir`，并生成 `AppRun`、`randname.desktop` 与图标。
-- 脚本自动下载 `appimagetool` 与 AppImage type2 runtime，输出 `build/randname-<版本>.linux.x86_64.AppImage`；可用 `APPIMAGETOOL`、`APPIMAGE_RUNTIME` 指定本机已有文件。
+- 脚本自动下载 `appimagetool` 与 AppImage type2 runtime，输出 `build/randname-<版本>.linux.x64.AppImage`；可用 `APPIMAGETOOL`、`APPIMAGE_RUNTIME` 指定本机已有文件。
 - 设置 `SKIP_APPIMAGE=1` 可只保留 Nuitka standalone 目录，适合不需要 AppImage 的本地调试。
 - 打包时使用 `appimagetool --appimage-extract-and-run`，构建过程不要求系统安装 FUSE；最终 AppImage 在用户端仍建议有 FUSE，缺少时可加 `--appimage-extract-and-run`。
-- CI 同时上传 `tar.xz` 与 AppImage，GitHub Release 一并发布两种 Linux 包。
+- CI 同时上传 `tar.zst` 与 AppImage，GitHub Release 一并发布两种 Linux 包。
 - 版本更新为 3.12.1。
 
 ## 42. 3.12.2 启动分阶段计时
@@ -788,12 +788,12 @@ time=2026-10-18 12:00:00 level=INFO action=Multi result=(...)
 
 ## 51. 3.13.1 Windows 构建脚本修复
 
-- v3.13.0 的 Windows 产物缺少 `randname-launcher.exe`：CI 日志显示 build.bat 在 Nuitka 成功后即结束，连尾部 `echo 構建完成` 都未执行。根因判定为批处理文件纯 LF 行尾叠加括号块/标签新写法导致 cmd 提前终止（旧版纯 LF 但尾部仅简单单行语法，故历史构建无恙）。
+- v3.13.0 的 Windows 产物缺少 `randname launcher.exe`：CI 日志显示 build.bat 在 Nuitka 成功后即结束，连尾部 `echo 構建完成` 都未执行。根因判定为批处理文件纯 LF 行尾叠加括号块/标签新写法导致 cmd 提前终止（旧版纯 LF 但尾部仅简单单行语法，故历史构建无恙）。
 - 修复：`script/build.bat` 全文转 CRLF；启动器段重写为单行 `if`+`goto` 风格（`:launcher_no_msvc`/`:launcher_fail`/`:launcher_done`），不再使用括号块。Windows 启动器编译结果需下一次 CI 日志确认。
 
 ## 52. 3.13.2 Windows CI 启动器编译兜底
 
-- 3.13.1（CRLF + 无括号块）后 CI 仍复现同一现象：build.bat 日志止于 Nuitka `Successfully created`，启动器段无任何输出且产物无 `randname-launcher.exe`；步骤间无报错、job 成功。行尾/括号块假说被证伪，原因未定位（Windows 环境无法本机复现）。
+- 3.13.1（CRLF + 无括号块）后 CI 仍复现同一现象：build.bat 日志止于 Nuitka `Successfully created`，启动器段无任何输出且产物无 `randname launcher.exe`；步骤间无报错、job 成功。行尾/括号块假说被证伪，原因未定位（Windows 环境无法本机复现）。
 - 兜底：workflow 在 `Build with script\build.bat` 后新增独立 pwsh 步骤「Build splash launcher (experimental)」，自行定位 dist 目录、检测 `cl.exe`、直接 `cmd /c cl ...` 编译，失败仅警告并清理残留，不阻断发布。
 - 诊断：build.bat 在 Nuitka 返回后加 `echo [build.bat] Nuitka returned errorlevel=%errorlevel%`，用于下次 CI 判断批处理是否继续执行。
 - build.bat 内的启动器段保留：本机构建（用户直接跑 bat）仍可产出启动器；CI 两处都编译时后者幂等覆盖。
@@ -816,3 +816,11 @@ time=2026-10-18 12:00:00 level=INFO action=Multi result=(...)
 - v3.13.4 的 Windows CI 暴露编译错误：`WNDCLASSW` 结构没有 `hIconSm` 成员（该成员属于 `WNDCLASSEXW`），`launcher_win.cpp` 首次真实 C++ 编译失败、启动器仍走了 warn 分支。
 - 修复：改用 `WNDCLASSEXW`（设 `cbSize`）+ `RegisterClassExW`，保留 `hIcon/hIconSm` 与 `WM_SETICON`；`test_launcher_signal.py` 增加 `WNDCLASSEXW`/`RegisterClassExW` 契约守卫。
 - 3.13.4 的小版本发布因 Windows 启动器缺失将由 3.13.5 取代（发布正文合并 3.13.4 + 3.13.5 说明）。
+
+## 56. 3.13.6 退出按钮、启动器尺寸读取与发布命名调整
+
+- 主視窗右下角新增「退出」按钮：加入模式切换同一底栏布局（stretch 之后），点击触发 `action_exit`（与菜单栏同源），文字/tooltip 随语言切换；底栏模式切换与退出按钮字号上限由 14 调到 15（大一个字号），随 `_apply_ui_config` 套用。
+- Launcher 尺寸统一：`lib/launcher_linux.c` 与 `lib/launcher_win.cpp` 现在读取同目录 `config/config.toml` 的 `[splash]`（`size_mode`/`screen_ratio`/`aspect_ratio`/`width`/`height`；缺档回退 `.config.default.toml`，解析失败保留默认值），与 main.py `_configured_size` 同语义计算显示尺寸并按原图比例适配；任意一边上限 `LAUNCHER_MAX_EDGE` = 500px（并保留屏幕 9/10 限制）。Linux 端新增双线性 `scale_rgba()` 缩放后贴图，Windows 由 GDI+ `DrawImage` 缩放。实测读档+解析耗时约 0.06ms，可忽略。
+- Windows 启动器文件名改为 `randname launcher.exe`（空格，去连字符），同步 build.bat、CI pwsh、测试、manifest 与文档；Linux 仍为 `randname-launcher`。
+- Release 产物命名：Windows 为 `randname-x.x.x.win.x64.7z`；Linux 为 `randname-x.x.x.linux.x64.tar.zst`（改用 `tar --zstd`）与 `randname-x.x.x.linux.x64.AppImage`；同步 workflow、build.sh AppImage 输出名、README 与 manifest。
+- 版本更新为 3.13.6。
